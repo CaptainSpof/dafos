@@ -8,7 +8,7 @@
   _
   AG-1 AG-2 AG-3 AG-4 AG-5  XX  AG-6 AG-7 AG-8 AG-9 AG-0
   AG-q AG-w AG-e AG-r AG-t      AG-y AG-u AG-i AG-o AG-p
-  AG-a AG-s AG-d AG-f AG-g      AG-h AG-j AG-k AG-l AG-;
+  AG-a AG-s AG-d AG-f AG-g      @ah  AG-j AG-k AG-l AG-;
   AG-z AG-x AG-c AG-v AG-b AG-< AG-n AG-m AG-, AG-. AG-/
             @num          AG-spc          _    _
 )
@@ -26,6 +26,11 @@
 
 (defalias
   num (layer-toggle numrow)
+  ;; Same AltGr+l tap = /, hold = \ as @hh in base_lt_hrm.kbd, for the AltGr thumb.
+  ah (switch
+    ((or lsft rsft)) AG-h break
+    () (tap-hold $tap_timeout $long_hold_timeout AG-l AG-h) break
+  )
 )
 
 ;; vim: set ft=lisp

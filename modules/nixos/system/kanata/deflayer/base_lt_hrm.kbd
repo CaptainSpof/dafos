@@ -6,7 +6,7 @@
   @esw
   _    _    _    _    _    _    _    _    _    _    _
   q    w    e    r    t         y    u    i    @acc p
-  a    @ss  @dd  @ff  g         h    j    @kk  @ll  @nav
+  a    @ss  @dd  @ff  g         @hh  j    @kk  @ll  @nav
   z    x    c    v    b    <    n    m    ,    .    /
             @alt          @ssp            @sym  @met
 )
@@ -39,6 +39,14 @@
   ff (tap-hold-release $tap_timeout $long_hold_timeout f lmet)   ;; n -> Super
   kk (tap-hold-release $tap_timeout $long_hold_timeout k rctl)   ;; t -> Ctrl
   ll (tap-hold-release $tap_timeout $long_hold_timeout l ralt)   ;; i -> AltGr
+
+  ;; AltGr+l: tap = / (AltGr+L), hold = \ (AltGr+H), since \ is awkward to reach.
+  ;; Bare `ralt`/`lsft` check output keys, so the @ll home-row AltGr counts;
+  ;; with Shift also down (accents) or without AltGr, h passes through untouched.
+  hh (switch
+    ((and ralt (not lsft rsft))) (tap-hold $tap_timeout $long_hold_timeout l h) break
+    () h break
+  )
 
   ;; Physical Super key (regular position): hold or use-in-combo = Super, a
   ;; clean quick tap = F23 (niri binds F23 -> toggle-overview). tap-hold-press
