@@ -194,6 +194,7 @@ in
   environment.systemPackages = [
     pkgs.vial
     pkgs.dafos.screenshot-ocr # run by a Stream Deck key
+    pkgs.dafos.glove80-flash # builds glove80/ and flashes both halves
   ];
   services.udev.packages = [
     pkgs.vial
