@@ -50,7 +50,9 @@ Do NOT load: <unrelated hosts, other services, the whole tree>
   leave main mid-pick), then end with `wrap_up`, asking "Résoudre le conflit de
   <sha> dans main ?" with a "Résoudre" button first. On daf's yes, rebase your
   branch onto local `main`, resolve, re-run the check, and cherry-pick again.
-- Then give daf the switch or deploy command and the test to do after it.
+- This also applies to commits made later in the session at daf's request.
+- Then give daf the switch or deploy command, run from `~/.config/dafos` and
+  never from your worktree, and the test to do after it.
 - `flake.lock` stays `skip-worktree` and is never committed, unless the task is
   about the lock itself (then `--no-skip-worktree` first).
 

@@ -16,7 +16,9 @@ its task needs, and ends at a check the hub runs before calling it done.
 2. **One task, one child.** Split a request only when the parts touch different
    files and neither needs the other's result.
 3. **The brief is the contract.** Fill [brief.md](brief.md) completely; a child
-   knows nothing of this conversation.
+   knows nothing of this conversation. Every brief keeps its Deliver section,
+   read-only and audit briefs included: daf often approves changes inside the
+   child afterwards, and without Deliver those commits stay on its branch.
 4. **Nothing is done until the hub's check passes** (section below). A child's
    report is a claim, not proof.
 5. **Never push, or deploy to `dafoltop`, without daf's explicit go** for that
@@ -79,8 +81,10 @@ When the child ends its turn:
 3. The child cherry-picks its own commit into main once its check passes
    (standing go from daf, 2026-11-16; brief "Deliver"). Confirm it landed:
    `.claude/bin/unmerged-children` lists, per `claude/*` branch, commits whose
-   change is not in main. Run it on every turn a child report triggers, and at
-   any "where are we".
+   change is not in main. Run it on EVERY child report, even one that says it
+   only audited, and above all one that mentions "my branch" or a worktree path;
+   tell daf in that same turn about any commit missing from main. Run it at any
+   "where are we" too.
 4. A child commit still not in main: if the child reported a conflict, its own
    `wrap_up` already offers "Résoudre"; relay that it waits on daf. Otherwise
    (child forgot, or skipped because it touched a file daf has uncommitted) send
