@@ -140,6 +140,33 @@
             keep-mods = <(MOD_LSFT|MOD_RSFT)>;
         };
 
+        // AltGr+l (physical H), as @hh in deflayer/base_lt_hrm.kbd: tap = /
+        // (AltGr+L), hold = \ (AltGr+H), since \ is awkward to reach. kanata
+        // uses a plain tap-hold there, i.e. tap-preferred.
+        bsl_ht: altgr_slash_backslash {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <LONG_HOLD_TIMEOUT>;
+            quick-tap-ms = <TAP_TIMEOUT>;
+            bindings = <&kp>, <&kp>;
+        };
+        bsl_altgr: altgr_h {
+            compatible = "zmk,behavior-mod-morph";
+            #binding-cells = <0>;
+            bindings = <&kp H>, <&bsl_ht H L>;
+            mods = <(MOD_RALT)>;
+            keep-mods = <(MOD_RALT)>;
+        };
+        // Shift also down (AltGr+Shift accents) or no AltGr: plain H.
+        hh: ergol_l {
+            compatible = "zmk,behavior-mod-morph";
+            #binding-cells = <0>;
+            bindings = <&bsl_altgr>, <&kp H>;
+            mods = <(MOD_LSFT|MOD_RSFT)>;
+            keep-mods = <(MOD_LSFT|MOD_RSFT)>;
+        };
+
         magic: magic_hold_tap {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
@@ -234,7 +261,7 @@
             &kp F1             &kp F2   &kp F3           &kp F4           &kp F5                                                                                                   &kp F6  &kp F7  &kp F8            &kp F9            &kp F10
             &kp EQUAL          &kp N1   &kp N2           &kp N3           &kp N4           &kp N5                                                                          &kp N6  &kp N7  &kp N8  &kp N9            &kp N0            &kp MINUS
             &kp TAB            &kp Q    &kp W            &kp E            &kp R            &kp T                                                                           &kp Y   &kp U   &kp I   &acc              &kp P             &kp BSLH
-            &ltb SWITCHER ESC  &kp A    &hrm LALT S      &hrm LCTRL D     &hrm LGUI F      &kp G                                                                           &kp H   &kp J   &hrm RCTRL K      &hrm RALT L       &ltn NAV SEMI     &kp SQT
+            &ltb SWITCHER ESC  &kp A    &hrm LALT S      &hrm LCTRL D     &hrm LGUI F      &kp G                                                                           &hh     &kp J   &hrm RCTRL K      &hrm RALT L       &ltn NAV SEMI     &kp SQT
             &kp GRAVE          &kp Z    &kp X            &kp C            &kp V            &kp B   &kp LSHFT      &kp LCTRL     &kp DEL       &kp LGUI  &kp RCTRL      &kp DEL         &kp N   &kp M   &kp COMMA         &kp DOT           &kp FSLH          &kp PG_UP
             &magic MAGIC 0     &kp HOME &kp END          &kp LEFT         &kp RIGHT                &ssp LSHFT 0   &kp TAB       &met LGUI F23 &kp RALT  &ltb NAV RET   &th RSHFT BSPC          &kp UP  &kp DOWN          &kp LBKT          &kp RBKT          &kp PG_DN
             >;
