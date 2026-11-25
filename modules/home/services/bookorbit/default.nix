@@ -1,7 +1,9 @@
 {
   lib,
   config,
+  pkgs,
   namespace,
+  osConfig ? { },
   ...
 }:
 
@@ -15,6 +17,8 @@ let
   inherit (lib.${namespace}) mkOpt mkBoolOpt;
 
   cfg = config.${namespace}.services.bookorbit;
+  inherit (config.${namespace}.user) domain;
+  alerting = osConfig.${namespace}.services.alerting or { };
 
   storage = "${config.nps.storageBaseDir}/bookorbit";
   bookDockPath = "/book-dock";
@@ -27,6 +31,11 @@ in
     enable = mkEnableOption "Whether or not to configure BookOrbit.";
     subDomain = mkOpt types.str "book" "The subdomain for the service.";
     aliases = mkOpt (types.listOf types.str) [ "bookorbit" ] "Subdomains that redirect to `subDomain`.";
+    normalizer.enable = mkBoolOpt false ''
+      Hourly job that rewrites provider genres, tags and languages to the
+      library's own list (normalizer-rules.json), with a local LLM for unknown
+      names. Needs the `bookorbit/normalizer-api-key` secret (README).
+    '';
     expose = mkBoolOpt true ''
       Reachable from the internet (Traefik's `public` middleware chain) rather
       than from private ranges only. Matches how Grimmory is published; set it
@@ -54,7 +63,44 @@ in
         ]
         (_: {
           sopsFile = lib.snowfall.fs.get-file "secrets/dafoltop/bookorbit.yaml";
-        });
+        })
+      // lib.optionalAttrs cfg.normalizer.enable {
+        "bookorbit/normalizer-api-key".sopsFile =
+          lib.snowfall.fs.get-file "secrets/dafoltop/bookorbit.yaml";
+      };
+
+    systemd.user.services.bookorbit-normalizer = mkIf cfg.normalizer.enable {
+      Unit = {
+        Description = "Normalize BookOrbit genres, tags and languages";
+        After = secretsDep;
+        Wants = secretsDep;
+      }
+      // lib.optionalAttrs (alerting.enable or false) { OnFailure = "alert-failure@%n.service"; };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe pkgs.python3} ${./normalizer.py}";
+        StateDirectory = "bookorbit-normalizer";
+        Environment = [
+          "BOOKORBIT_URL=https://${cfg.subDomain}.${domain}/api/v1"
+          "BOOKORBIT_API_KEY_FILE=${secret "normalizer-api-key"}"
+          "RULES_FILE=${./normalizer-rules.json}"
+          # dafbox's GPU first; dafoltop's own CPU Ollama when dafbox is off.
+          "OLLAMA_ENDPOINTS=http://192.168.0.12:11434|gemma4:12b,http://127.0.0.1:11434|qwen2.5:7b"
+          "STATE_DIR=%S/bookorbit-normalizer"
+        ]
+        ++ lib.optional (alerting.enable or false
+        ) "ALERT_WEBHOOK=http://127.0.0.1:8123/api/webhook/${alerting.webhookId}";
+      };
+    };
+
+    systemd.user.timers.bookorbit-normalizer = mkIf cfg.normalizer.enable {
+      Unit.Description = "Hourly BookOrbit metadata normalization";
+      Timer = {
+        OnCalendar = "hourly";
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
 
     # The stack is nps's; everything below the options is a delta that keeps
     # the deployment as it was under the former local stack (see README).

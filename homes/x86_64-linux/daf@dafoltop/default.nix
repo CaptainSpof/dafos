@@ -56,7 +56,10 @@ in
       authelia-peers.peers = [ "dafpi" ];
       backup-dumps = enabled;
       # bar-assistant moved to dafpi (flake-modules/hosts/dafpi).
-      bookorbit = enabled;
+      bookorbit = {
+        enable = true;
+        normalizer.enable = true;
+      };
       grimmory = enabled;
       calibre = enabled;
       crowdsec = enabled;

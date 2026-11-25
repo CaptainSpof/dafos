@@ -86,6 +86,32 @@ Cédric's Kobo Libra Colour (firmware 4.46) launches KOReader from NickelMenu
 `AcceptPreviewUpgrades=false` is set; KOReader on 5.x would also need the
 `kobov5` package instead of `kobo`.
 
+## Metadata normalizer
+
+`bookorbit-normalizer` (user timer, hourly, `normalizer.enable`) keeps genres,
+tags and languages on the library's own list in
+[normalizer-rules.json](normalizer-rules.json): 11 genres (max 3), a fixed tag
+list, aliases (`SF` → `Science-fiction`, `fr` → `Français`), and names to drop.
+
+- It only looks at books whose genres or language are not canonical, maps what
+  the alias table knows, and asks a local LLM (Ollama: gemma4 on dafbox, else
+  qwen2.5:7b on dafoltop) for the rest. Then it locks `genres` and `tags` and
+  rewrites the epub. Empty non-canonical genres and tags are deleted.
+- A book with locked, empty genres is left alone: no genre is a choice
+  (contemporary literary fiction).
+- No LLM reachable: the book waits for the next run. A book the LLM leaves
+  without a genre raises one Home Assistant alert.
+- To teach it a name, add it to `aliases` or `drop`; to change the taxonomy,
+  edit `genres` / `tags` (rename existing ones in BookOrbit too).
+- Try it without writing: `systemctl --user cat bookorbit-normalizer` for the
+  environment, then run the same command with `--dry-run`.
+  `python3 normalizer.py --self-test` checks the alias logic.
+
+It needs an API key (BookOrbit → Settings → API keys, an editor account, no
+expiry) stored as `normalizer-api-key` in `secrets/dafoltop/bookorbit.yaml`:
+sops-nix checks the key exists at build time, so dafoltop does not build without
+it.
+
 ## Notes
 
 - The database image must ship `pgvector`; a stock `postgres` image is missing
