@@ -1,14 +1,18 @@
-;; Alternative layers reachable by holding the Esc key.
+;; Alternative layers reachable by holding the ` key (left of 1).
 ;;
-;; Hold Esc to enter the switcher, then press a number to switch layer:
+;; Hold ` to enter the switcher, then press a number to switch layer:
 ;;   1 = base (default Arsenik / Ergo-L)   2 = qwerty
 ;;   3 = gaming                            4 = ergol (plain Ergo-L, no mods)
-;; Tap Esc to send a normal Escape.
-;; Every alternative layer keeps Esc as the switcher, so you can always return.
+;; Tap ` to send a normal `. Esc is a plain Escape.
+;; Every alternative layer keeps ` as the switcher, so you can always return.
+;; Same keys and profiles as the Glove80 (glove80/glove80.keymap).
 
 (defalias
-  ;; Esc : tap = Escape, hold = layer switcher
-  esw  (tap-hold-release $tap_timeout $hold_timeout esc (layer-while-held layers-switcher))
+  ;; ` : tap = `, hold = layer switcher
+  gsw  (tap-hold-release $tap_timeout $hold_timeout grv (layer-while-held layers-switcher))
+
+  ;; Gaming Caps Lock (the Glove80 Esc position): tap = Escape, hold = Ctrl
+  gcc  (tap-hold-release $tap_timeout $hold_timeout esc lctl)
 
   ;; Layer selectors (persistent until changed)
   Lbas (layer-switch base)
@@ -22,7 +26,7 @@
 )
 
 (deflayer layers-switcher
-  _
+  _    _    _
   @Lbas @Lqwe @Lgam @Lerg  XX   XX   XX   XX   XX   XX   XX
   XX   XX   XX   XX   XX        XX   XX   XX   XX   XX
   XX   XX   XX   XX   XX        XX   XX   XX   XX   XX
@@ -37,7 +41,7 @@
 ;; ; and / are rebuilt with @qsc/@qsl. Other shifted/AltGr symbols still
 ;; produce their Ergo-L characters.
 (deflayer qwerty
-  @esw
+  esc  @gsw _
   1    2    3    4    5  bspc   6    7    8    9    0
   q    t    d    j    k         p    ;    l    e    r
   a    s    i    g    ,         m    y    /    h    @qsc
@@ -45,19 +49,24 @@
             lalt          spc             ralt  lmet
 )
 
-;; Gaming: plain keys, no home-row mods / layer-taps, full spacebar.
+;; Gaming, same as the Glove80 gaming layer: the host types w/a/s/d under
+;; the Ergo-L o/s/e/n inverted-T (shifted one column right of QWERTY WASD),
+;; so each left-hand position sends the physical key whose Ergo-L letter is
+;; wanted (o -> w, s -> a, e -> s, n -> d; neighbours q/e/r/f/c, same trick
+;; as the qwerty layer). Shift on the pinky (a), Ctrl/Esc on Caps Lock.
+;; Games reading keysyms (not scancodes) see WASD. No mod-tap or layer-tap.
 (deflayer gaming
-  @esw
+  esc  @gsw @gcc
   1    2    3    4    5  bspc   6    7    8    9    0
-  q    w    e    r    t         y    u    i    o    p
-  a    s    d    f    g         h    j    k    l    ;
-  z    x    c    v    b    <    n    m    ,    .    /
+  k    q    t    d    j         y    u    i    o    p
+  lsft a    s    i    g         h    j    k    l    ;
+  z    x    w    v    b    <    n    m    ,    .    /
             lalt          spc             ralt  lmet
 )
 
 ;; Basic: plain pass-through fallback (normal keyboard behaviour).
 (deflayer ergol-no-mods
-  @esw
+  esc  @gsw _
   1    2    3    4    5  bspc   6    7    8    9    0
   q    w    e    r    t         y    u    i    o    p
   a    s    d    f    g         h    j    k    l    ;

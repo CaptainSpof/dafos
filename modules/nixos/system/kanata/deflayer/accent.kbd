@@ -3,7 +3,7 @@
 ;; transparent so a tap that isn't part of an accent still types normally.
 
 (deflayer accent
-  _
+  _    _    _
   _    _    _    @¢   _    _    _    _    _    _    @°
   @â  @ç   @œ   @ô   _         _    _    _    _    @û
   @à   @é   @è   @ê   @ñ        _    _    @î   _    @ù

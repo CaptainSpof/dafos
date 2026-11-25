@@ -5,7 +5,7 @@
 ;; Except it adds an NumRow layer.
 
 (deflayer symbols
-  _
+  _    _    _
   AG-1 AG-2 AG-3 AG-4 AG-5  XX  AG-6 AG-7 AG-8 AG-9 AG-0
   AG-q AG-w AG-e AG-r AG-t      AG-y AG-u AG-i AG-o AG-p
   AG-a AG-s AG-d AG-f AG-g      @ah  AG-j AG-k AG-l AG-;
@@ -16,7 +16,7 @@
 ;; Numrow layer
 
 (deflayer numrow
-  _
+  _    _    _
   _    _    _    _    _     _   _    _    _    _    _
   @s1  @s2  @s3  @s4  @s5       @s6  @s7  @s8  @s9  @s0
   @1   @2   @3   @4   @5        @6   @7   @8   @9   @0

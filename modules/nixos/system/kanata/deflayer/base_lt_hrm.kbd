@@ -3,7 +3,7 @@
 ;; through: see defalias/ergol_accent.kbd for why.
 
 (deflayer base
-  @esw
+  esc  @gsw _
   _    _    _    _    _    _    _    _    _    _    _
   q    w    e    r    t         y    u    i    @acc p
   a    @ss  @dd  @ff  g         @hh  j    @kk  @ll  @nav

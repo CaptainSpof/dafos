@@ -20,12 +20,13 @@
 #define BASE 0
 #define QWERTY 1
 #define GAMING 2
-#define NAV 3
-#define NUMPAD 4
-#define FUN 5
-#define ACCENT 6
-#define SWITCHER 7
-#define MAGIC 8
+#define ERGOL 3
+#define NAV 4
+#define NUMPAD 5
+#define FUN 6
+#define ACCENT 7
+#define SWITCHER 8
+#define MAGIC 9
 
 #define TAP_TIMEOUT 250
 #define HOLD_TIMEOUT 250
@@ -197,6 +198,12 @@
             wait-ms = <0>; tap-ms = <20>;
             bindings = <&to GAMING &rgb_ug RGB_COLOR_HSB(0,0,16) &rgb_ug RGB_ON>;
         };
+        sw_ergol: switch_ergol {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <0>; tap-ms = <20>;
+            bindings = <&to ERGOL &rgb_ug RGB_OFF>;
+        };
 
         // Accent compositions, as in defalias/ergol_accent.kbd: AltGr+Shift
         // on fr(ergol)'s real dead-key carrier, then the physical key that
@@ -255,14 +262,15 @@
         //   right lower: Bspc/Shift   Enter/Nav  AltGr
         // Upper thumb rows keep the Glove80 defaults, except Del on the inner
         // left and the outer right (above Bspc).
-        // Esc (tap) / layer switcher (hold) sits on the Glove80 Esc key.
+        // ` (tap) / layer switcher (hold) sits on the Glove80 ` key, as on
+        // the laptop; Esc is a plain Escape.
         base_layer {
             bindings = <
             &kp F1             &kp F2   &kp F3           &kp F4           &kp F5                                                                                                   &kp F6  &kp F7  &kp F8            &kp F9            &kp F10
             &kp EQUAL          &kp N1   &kp N2           &kp N3           &kp N4           &kp N5                                                                          &kp N6  &kp N7  &kp N8  &kp N9            &kp N0            &kp MINUS
             &kp TAB            &kp Q    &kp W            &kp E            &kp R            &kp T                                                                           &kp Y   &kp U   &kp I   &acc              &kp P             &kp BSLH
-            &ltb SWITCHER ESC  &kp A    &hrm LALT S      &hrm LCTRL D     &hrm LGUI F      &kp G                                                                           &hh     &kp J   &hrm RCTRL K      &hrm RALT L       &ltn NAV SEMI     &kp SQT
-            &kp GRAVE          &kp Z    &kp X            &kp C            &kp V            &kp B   &kp LSHFT      &kp LCTRL     &kp DEL       &kp LGUI  &kp RCTRL      &kp DEL         &kp N   &kp M   &kp COMMA         &kp DOT           &kp FSLH          &kp PG_UP
+            &kp ESC            &kp A    &hrm LALT S      &hrm LCTRL D     &hrm LGUI F      &kp G                                                                           &hh     &kp J   &hrm RCTRL K      &hrm RALT L       &ltn NAV SEMI     &kp SQT
+            &ltb SWITCHER GRAVE &kp Z   &kp X            &kp C            &kp V            &kp B   &kp LSHFT      &kp LCTRL     &kp DEL       &kp LGUI  &kp RCTRL      &kp DEL         &kp N   &kp M   &kp COMMA         &kp DOT           &kp FSLH          &kp PG_UP
             &magic MAGIC 0     &kp HOME &kp END          &kp LEFT         &kp RIGHT                &ssp LSHFT 0   &kp TAB       &met LGUI F23 &kp RALT  &ltb NAV RET   &th RSHFT BSPC          &kp UP  &kp DOWN          &kp LBKT          &kp RBKT          &kp PG_DN
             >;
         };
@@ -279,20 +287,34 @@
             >;
         };
 
-        // Glove80-only (no kanata twin): games. The host types w/a/s/d under
-        // the Ergo-L o/s/e/n inverted-T, so each position sends the physical
-        // key whose Ergo-L letter is wanted (o -> w, s -> a, e -> s, n -> d;
+        // deflayer/switcher.kbd gaming: the host types w/a/s/d under the
+        // Ergo-L o/s/e/n inverted-T, so each position sends the physical key
+        // whose Ergo-L letter is wanted (o -> w, s -> a, e -> s, n -> d;
         // neighbours q/e/r/f/c, same trick as qwerty_layer). Games reading
-        // keysyms (not scancodes) see WASD. No mod-tap, layer-tap or combo,
-        // except Esc staying the switcher key so Esc + 3/4 toggles it off.
+        // keysyms (not scancodes) see WASD. Esc is Esc/Ctrl (kanata: Caps
+        // Lock), ` stays the switcher. Glove80-only: g (Ergo-L, the comma
+        // key) on the outer upper left thumb.
         gaming_layer {
             bindings = <
             &trans  &trans  &trans  &trans  &trans                                                                          &trans  &trans  &trans  &trans  &trans
             &trans  &trans  &trans  &trans  &trans  &trans                                                          &trans  &trans  &trans  &trans  &trans  &trans
             &trans  &kp K   &kp Q   &kp T   &kp D   &kp J                                                           &kp Y   &kp U   &kp I   &kp O   &kp P   &trans
-            &trans  &kp LSHFT &kp A &kp S   &kp I   &kp G                                                           &kp H   &kp J   &kp K   &kp L   &kp SEMI &trans
-            &kp LCTRL &kp Z &kp X   &kp W   &kp V   &kp B   &trans   &trans   &trans     &trans   &trans   &trans   &kp N   &kp M   &kp COMMA &kp DOT &kp FSLH &trans
+            &th LCTRL ESC &kp LSHFT &kp A &kp S &kp I &kp G                                                           &kp H   &kp J   &kp K   &kp L   &kp SEMI &trans
+            &trans  &kp Z   &kp X   &kp W   &kp V   &kp B   &kp COMMA &trans  &trans     &trans   &trans   &trans   &kp N   &kp M   &kp COMMA &kp DOT &kp FSLH &trans
             &trans  &trans  &trans  &trans  &trans          &kp SPACE &kp TAB &kp LALT   &kp RALT &kp RET  &kp BSPC         &trans  &trans  &trans  &trans  &trans
+            >;
+        };
+
+        // deflayer/switcher.kbd ergol-no-mods: plain Ergo-L, no home-row mod,
+        // layer-tap or ★ layer; the thumbs are plain keys.
+        ergol_layer {
+            bindings = <
+            &trans  &trans  &trans  &trans  &trans                                                                          &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans                                                          &trans  &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans  &trans                                                          &trans  &trans  &trans  &kp O   &trans  &trans
+            &trans  &trans  &kp S   &kp D   &kp F   &trans                                                          &kp H   &trans  &kp K   &kp L   &kp SEMI &trans
+            &trans  &trans  &trans  &trans  &trans  &trans  &trans   &trans   &trans     &trans   &trans   &trans   &trans  &trans  &trans  &trans  &trans  &trans
+            &trans  &trans  &trans  &trans  &trans          &kp SPACE &kp TAB &kp LGUI   &kp RALT &kp RET  &kp BSPC          &trans  &trans  &trans  &trans  &trans
             >;
         };
 
@@ -346,14 +368,14 @@
             >;
         };
 
-        // deflayer/switcher.kbd: hold Esc, then 1 base, 2 qwerty, 3 gaming (backlight on); 1/2 leave it (backlight off).
+        // deflayer/switcher.kbd: hold `, then 1 base, 2 qwerty, 3 gaming (backlight on), 4 ergol (plain, no mods).
         switcher_layer {
             bindings = <
             &none   &none     &none       &none      &none                                                                       &none   &none   &none   &none   &none
-            &none   &sw_base  &sw_qwerty  &sw_gaming  &none  &none                                                    &none   &none   &none   &none   &none   &none
+            &none   &sw_base  &sw_qwerty  &sw_gaming  &sw_ergol  &none                                                    &none   &none   &none   &none   &none   &none
             &none   &none     &none       &none      &none      &none                                                    &none   &none   &none   &none   &none   &none
-            &trans  &none     &none       &none      &none      &none                                                    &none   &none   &none   &none   &none   &none
-            &none   &none     &none       &none      &none      &none   &none   &none   &none     &none   &none   &none    &none   &none   &none   &none   &none   &none
+            &none   &none     &none       &none      &none      &none                                                    &none   &none   &none   &none   &none   &none
+            &trans  &none     &none       &none      &none      &none   &none   &none   &none     &none   &none   &none    &none   &none   &none   &none   &none   &none
             &trans  &none     &none       &none      &none              &none   &none   &none     &none   &none   &none            &none   &none   &none   &none   &none
             >;
         };
