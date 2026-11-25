@@ -22,11 +22,16 @@ import urllib.request
 from pathlib import Path
 
 LOCKS = ("genres", "tags")
+SERIES_LOCKS = ("title", "subtitle", "seriesName", "seriesIndex")
+SERIES_INDEX = re.compile(r"^\d+(?:\.\d+)?$")
+# "Tome 4", "T4", "Livre 2", "Book 3". "Volume N" is left alone: split French volumes keep it in their title.
+TOME = re.compile(r"\b(tome|t|livre|book)\.?\s*\d+\b", re.IGNORECASE)
 
 
 def key(name):
     """Case-, accent- and space-insensitive form of a name, for alias lookup."""
-    s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    s = name.replace("\u2019", "'")
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -136,21 +141,12 @@ def strip_html(text):
     ).strip()
 
 
-def ask_llm(endpoints, rules, book, raw_names):
-    """Allowed genres and tags for one book, from the first endpoint that answers. None if none did."""
-    prompt = (
-        "Tu classes un livre dans une bibliothèque personnelle.\n"
-        f"Genres autorisés (0 à {rules.max_genres}, du plus au moins pertinent) : {json.dumps(rules.genres, ensure_ascii=False)}\n"
-        "Un genre ne s'applique que s'il décrit vraiment le livre. « Essai & récit » est réservé à la non-fiction "
-        "(essai, biographie, témoignage) ; « Classique » aux œuvres reconnues comme classiques ; « Jeunesse & YA » aux livres "
-        "écrits pour enfants ou adolescents. Un roman de littérature générale contemporaine n'a aucun genre : renvoie alors une liste vide.\n"
-        f"Tags autorisés (0 ou plus, seulement s'ils s'appliquent clairement) : {json.dumps(rules.tags, ensure_ascii=False)}\n"
-        'Réponds uniquement en JSON : {"genres": [...], "tags": [...]}, avec des noms copiés exactement depuis ces listes.\n\n'
-        f"Titre : {book['title']}\n"
-        f"Auteurs : {', '.join(a['name'] for a in book.get('authors') or [])}\n"
-        f"Genres et sujets donnés par la source : {', '.join(raw_names) or 'aucun'}\n"
-        f"Résumé : {strip_html(book.get('description'))[:1500] or 'aucun'}\n"
-    )
+def words(text):
+    return set(re.findall(r"[a-z0-9]+", key(text or "")))
+
+
+def llm_json(endpoints, prompt):
+    """The JSON object the first reachable endpoint answers, or None if none did."""
     for endpoint in endpoints:
         url, model = endpoint.split("|")
         body = {
@@ -158,7 +154,8 @@ def ask_llm(endpoints, rules, book, raw_names):
             "messages": [{"role": "user", "content": prompt}],
             "format": "json",
             "stream": False,
-            "options": {"temperature": 0},
+            "think": False,
+            "options": {"temperature": 0, "num_predict": 400},
         }
         req = urllib.request.Request(
             url.rstrip("/") + "/api/chat",
@@ -177,13 +174,33 @@ def ask_llm(endpoints, rules, book, raw_names):
         ) as e:
             print(f"  llm {model}@{url} unavailable: {e}")
             continue
-        genres = rules.order(
-            [g for g in answer.get("genres") or [] if g in rules.genres]
-        )
-        tags = sorted({t for t in answer.get("tags") or [] if t in rules.tags})
-        print(f"  llm {model}: {answer} -> genres={genres} tags={tags}")
-        return genres, tags
+        print(f"  llm {model}: {answer}")
+        return answer if isinstance(answer, dict) else {}
     return None
+
+
+def ask_llm(endpoints, rules, book, raw_names):
+    """Allowed genres and tags for one book, from the first endpoint that answers. None if none did."""
+    prompt = (
+        "Tu classes un livre dans une bibliothèque personnelle.\n"
+        f"Genres autorisés (0 à {rules.max_genres}, du plus au moins pertinent) : {json.dumps(rules.genres, ensure_ascii=False)}\n"
+        "Un genre ne s'applique que s'il décrit vraiment le livre. « Essai & récit » est réservé à la non-fiction "
+        "(essai, biographie, témoignage) ; « Classique » aux œuvres anciennes reconnues comme classiques, jamais à un livre récent ; « Jeunesse & YA » aux livres "
+        "écrits pour enfants ou adolescents. Un roman de littérature générale contemporaine n'a aucun genre : renvoie alors une liste vide.\n"
+        f"Tags autorisés (0 ou plus, seulement s'ils s'appliquent clairement) : {json.dumps(rules.tags, ensure_ascii=False)}\n"
+        'Réponds uniquement en JSON : {"genres": [...], "tags": [...]}, avec des noms copiés exactement depuis ces listes.\n\n'
+        f"Titre : {book['title']}\n"
+        f"Auteurs : {', '.join(a['name'] for a in book.get('authors') or [])}\n"
+        f"Année de publication : {book.get('originalPublishedYear') or book.get('publishedYear') or 'inconnue'}\n"
+        f"Genres et sujets donnés par la source : {', '.join(raw_names) or 'aucun'}\n"
+        f"Résumé : {strip_html(book.get('description'))[:1500] or 'aucun'}\n"
+    )
+    answer = llm_json(endpoints, prompt)
+    if answer is None:
+        return None
+    genres = rules.order([g for g in answer.get("genres") or [] if g in rules.genres])
+    tags = sorted({t for t in answer.get("tags") or [] if t in rules.tags})
+    return genres, tags
 
 
 # --- Run ---------------------------------------------------------------------
@@ -234,6 +251,111 @@ def normalize_book(api, rules, endpoints, summary, dry_run):
     return None if genres else "laissé sans genre, à vérifier"
 
 
+def needs_title_cleanup(title, series):
+    """A tome number, or the series name next to the tome's own title."""
+    return bool(TOME.search(title)) or (
+        key(series) in key(title) and key(series) != key(title)
+    )
+
+
+def provider_series(api, book_id):
+    """(name, index) BookOrbit's providers give for a book, without writing anything."""
+    try:
+        meta = (
+            api.call("POST", f"/books/{book_id}/refresh-metadata?preview=true").get(
+                "metadata"
+            )
+            or {}
+        )
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        print(f"  provider lookup failed: {e}")
+        return None, None
+    name, index = meta.get("seriesName"), str(meta.get("seriesIndex") or "")
+    return (name, index) if name and SERIES_INDEX.match(index) else (None, None)
+
+
+def fix_series(api, endpoints, summary, author_series, series_names, dry_run):
+    """Series and title of one book. Returns (done, notes): done False means retry next run."""
+    book = api.call("GET", f"/books/{summary['id']}")
+    locks = set(book.get("lockedFields") or [])
+    if {"title", "seriesName"} <= locks:
+        return True, []
+    title, subtitle = book.get("title") or "", book.get("subtitle") or ""
+    memberships = book.get("seriesMemberships") or []
+    name = memberships[0]["seriesName"] if memberships else None
+    index = memberships[0].get("seriesIndex") if memberships else None
+    authors = [a["name"] for a in book.get("authors") or []]
+    notes = []
+
+    if not name:
+        found, index = provider_series(api, book["id"])
+        if not found:
+            return True, []  # not part of a series as far as the providers know
+        name = next((s for s in series_names if key(s) == key(found)), None)
+        mine = sorted({s for a in authors for s in author_series.get(a, ())})
+        if not name and mine:
+            answer = llm_json(
+                endpoints,
+                f"Un fournisseur range le livre « {title} » de {', '.join(authors)} dans la série « {found} ».\n"
+                f"Séries de cet auteur déjà présentes dans la bibliothèque : {json.dumps(mine, ensure_ascii=False)}.\n"
+                "Les noms de séries sont souvent traduits, sans ressemblance littérale : « The Wheel of Time » est « La Roue du temps », « The Expanse » reste « The Expanse ». Si l'une des séries de la bibliothèque est la même série (y compris traduite), renvoie son nom exact, sinon null.\n"
+                'Réponds uniquement en JSON : {"serie": "..." ou null}',
+            )
+            if answer is None:
+                return False, []
+            name = answer.get("serie") if answer.get("serie") in mine else None
+        if not name:
+            name = found
+            notes.append(f"série « {found} » prise chez le fournisseur, à vérifier")
+
+    # Same spelling as a series already in the library, straight apostrophes.
+    name = next(
+        (s for s in series_names if key(s) == key(name)), name.replace("\u2019", "'")
+    )
+
+    if needs_title_cleanup(title, name):
+        answer = llm_json(
+            endpoints,
+            f"Ce livre est le tome {index or '?'} de la série « {name} ».\n"
+            f"Titre actuel : « {title} ». Sous-titre : « {subtitle or 'aucun'} ».\n"
+            "Donne le titre propre de ce tome seul, tel qu'il est publié : sans le nom de la série, "
+            "sans « tome N », sans numéro (garde le nom de la série seulement si le tome porte ce même titre). Si le titre actuel n'est que le nom de la série et le numéro, "
+            "le vrai titre est souvent le sous-titre.\n"
+            'Réponds uniquement en JSON : {"titre": "..."}',
+        )
+        if answer is None:
+            return False, []
+        new = str(answer.get("titre") or "").strip()
+        # Only words already on the book: the model may tidy the title, never invent one.
+        if (
+            new
+            and words(new) <= words(f"{title} {subtitle} {name}")
+            and not needs_title_cleanup(new, name)
+        ):
+            if key(new) == key(subtitle):
+                subtitle = ""
+            title = new
+        else:
+            notes.append(f"titre « {title} » à vérifier")
+
+    rest = memberships[1:]
+    series = [{"seriesName": name, "seriesIndex": index}] + [
+        {"seriesName": m["seriesName"], "seriesIndex": m.get("seriesIndex")}
+        for m in rest
+    ]
+    metadata = {"title": title, "subtitle": subtitle, "seriesMemberships": series}
+    print(
+        f"#{book['id']} {book.get('title')!r} / {book.get('subtitle')!r} / {memberships[:1]} -> {title!r} / {subtitle!r} / {name} #{index}"
+    )
+    if not dry_run:
+        api.call(
+            "PATCH",
+            f"/books/{book['id']}/metadata-and-locks?syncFileWrite=true",
+            {"metadata": metadata, "lockedFields": sorted(locks | set(SERIES_LOCKS))},
+        )
+    return True, [f"{title} : {n}" for n in notes]
+
+
 def main():
     rules = Rules(json.loads(Path(os.environ["RULES_FILE"]).read_text()))
     if "--self-test" in sys.argv:
@@ -245,16 +367,21 @@ def main():
     )
     endpoints = [e for e in os.environ.get("OLLAMA_ENDPOINTS", "").split(",") if e]
     webhook = os.environ.get("ALERT_WEBHOOK")
-    state_file = os.path.join(os.environ.get("STATE_DIR", "."), "alerted.json")
+    state_dir = os.environ.get("STATE_DIR", ".")
+    state_file = os.path.join(state_dir, "alerted.json")
+    checked_file = Path(state_dir, "series-checked.json")
+    try:
+        checked = set(json.loads(checked_file.read_text()))
+    except (OSError, ValueError):
+        checked = set()
     try:
         alerted = set(json.loads(Path(state_file).read_text()))
     except (OSError, ValueError):
         alerted = set()
 
+    books = list(api.all_books())
     dirty = [
-        b
-        for b in api.all_books()
-        if not rules.is_clean(b.get("genres") or [], b.get("language"))
+        b for b in books if not rules.is_clean(b.get("genres") or [], b.get("language"))
     ]
     print(f"{len(dirty)} book(s) to normalize{' (dry run)' if dry_run else ''}")
     stuck = {}
@@ -263,6 +390,27 @@ def main():
         if reason:
             print(f"#{summary['id']} {summary['title']}: {reason}")
             stuck[str(summary["id"])] = f"{summary['title']} : {reason}"
+
+    # Series and titles, once per book: a book with no series stays without one until edited by hand.
+    author_series, series_names = {}, set()
+    for b in books:
+        for m in b.get("seriesMemberships") or []:
+            series_names.add(m["seriesName"])
+            for a in b.get("authors") or []:
+                author_series.setdefault(a, set()).add(m["seriesName"])
+    todo = [b for b in books if str(b["id"]) not in checked]
+    print(f"{len(todo)} book(s) to check for series and title")
+    for summary in todo:
+        done, notes = fix_series(
+            api, endpoints, summary, author_series, series_names, dry_run
+        )
+        for n in notes:
+            stuck[f"{summary['id']}:{n}"] = n
+        if done:
+            checked.add(str(summary["id"]))
+    if not dry_run:
+        os.makedirs(state_dir, exist_ok=True)
+        checked_file.write_text(json.dumps(sorted(checked)))
 
     # Genres and tags emptied by the rewrites (or by hand) are dropped, the allowed ones kept.
     for kind, keep in (("genre", rules.genres), ("tag", rules.tags)):
@@ -276,12 +424,12 @@ def main():
                     {"entityIds": ids, "writeFiles": False},
                 )
 
-    # One alert per book left without a genre; "no LLM reachable" retries silently next hour.
+    # One alert per thing to check by hand; "no LLM reachable" retries silently next hour.
     new = {
         i: m for i, m in stuck.items() if i not in alerted and m.endswith("à vérifier")
     }
     if new and not dry_run:
-        alert(webhook, "BookOrbit : livres laissés sans genre", "\n".join(new.values()))
+        alert(webhook, "BookOrbit : métadonnées à vérifier", "\n".join(new.values()))
         os.makedirs(os.path.dirname(state_file) or ".", exist_ok=True)
         Path(state_file).write_text(json.dumps(sorted(alerted | set(new))))
 
@@ -316,6 +464,18 @@ def self_test(rules):
         and rules.is_clean(["Fantasy"], "Deutsch")
         and rules.is_clean(["Fantasy"], None)
     )
+    assert key("L\u2019antre des louves") == key("L'Antre des louves")
+    assert TOME.search("La Reine celte, tome 1") and TOME.search(
+        "Héritage Tome 4 L'Héritage"
+    )
+    assert not TOME.search("La Voie des Rois, volume 1") and not TOME.search("Hotel 42")
+    assert needs_title_cleanup(
+        "La Reine celte, tome 1. Le Rêve de l'aigle", "La reine celte"
+    )
+    assert not needs_title_cleanup(
+        "L'Héritage", "L'Héritage"
+    ) and not needs_title_cleanup("Brisingr", "L'Héritage")
+    assert words("L'Héritage") <= words("Héritage Tome 4 L'Héritage")
     print("self-test ok")
 
 

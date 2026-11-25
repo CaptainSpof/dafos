@@ -97,6 +97,14 @@ list, aliases (`SF` → `Science-fiction`, `fr` → `Français`), and names to d
   the alias table knows, and asks a local LLM (Ollama: gemma4 on dafbox, else
   qwen2.5:7b on dafoltop) for the rest. Then it locks `genres` and `tags` and
   rewrites the epub. Empty non-canonical genres and tags are deleted.
+- Series and titles, once per book (`series-checked.json` in its state dir): a
+  book without a series gets the one BookOrbit's providers find (a preview,
+  nothing else is applied), matched by the LLM to the author's series already in
+  the library, translated names included ("Wolf Den Trilogy" → "L'Antre des
+  louves"); an unmatched name is kept and alerted. Titles carrying "tome N" or
+  the series name are cleaned by the LLM, which may only reuse words of the
+  title, subtitle and series. Title, subtitle and series are then locked. Delete
+  the book's id from the state file to check it again.
 - A book with locked, empty genres is left alone: no genre is a choice
   (contemporary literary fiction).
 - No LLM reachable: the book waits for the next run. A book the LLM leaves
