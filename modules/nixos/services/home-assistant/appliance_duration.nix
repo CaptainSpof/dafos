@@ -1,14 +1,16 @@
-# Ask for the cycle length when an appliance starts.
+# Takes the cycle length announced from dafphone.
 #
 # The plug cannot tell the programmes apart at the start (see
-# appliance_programs.nix), so dafphone gets a question at each start: reply
-# with the length (free text, or a button for the usual programmes).
+# appliance_programs.nix), so the progress Live Update sent by
+# Household · Appliances (UI automation) carries `DURATION_<id>_<minutes>`
+# preset buttons and a `DURATION_<id>_REPLY` text input until a length is
+# announced; the presets live in that automation's `appliances` variable.
 # The answer goes into input_number.<id>_declared_duration, which
 # Household · Appliance Programmes uses as the expected length of the running
-# cycle (Live Update, rings, Divoom). It is reset when the cycle ends.
+# cycle (Live Update, rings, Divoom). It is reset at each start and end.
 #
-# Its tag is its own (appliance_duration_<id>): Household · Appliances owns
-# appliance_<key>. Unanswered after 30 min, the question disappears.
+# An unreadable reply gets a short notice under its own tag
+# (appliance_duration_<id>): Household · Appliances owns appliance_<key>.
 { lib }:
 
 let
@@ -17,42 +19,16 @@ let
       id = "laundry_washing_machine";
       name = "Lave-linge";
       icon = "mdi:washing-machine";
-      presets = [
-        {
-          minutes = 60;
-          title = "Quotidien · 1 h";
-        }
-      ];
     }
     {
       id = "laundry_dryer";
       name = "Sèche-linge";
       icon = "mdi:tumble-dryer";
-      presets = [
-        {
-          minutes = 45;
-          title = "Express · 45 min";
-        }
-        {
-          minutes = 230;
-          title = "Prêt à ranger · 3 h 50";
-        }
-      ];
     }
     {
       id = "kitchen_dishwasher";
       name = "Lave-vaisselle";
       icon = "mdi:dishwasher";
-      presets = [
-        {
-          minutes = 60;
-          title = "Express · 1 h";
-        }
-        {
-          minutes = 210;
-          title = "Éco · 3 h 30";
-        }
-      ];
     }
   ];
 
@@ -62,7 +38,7 @@ let
   tag = a: "appliance_duration_${a.id}";
   prefix = a: "DURATION_${a.id}_";
 
-  timeout = 1800;
+  timeout = 300;
 
   # Jinja: minutes from free text ("90", "1h30", "1 h", "1.5h", "2h 05"), 0 when
   # not understood
@@ -80,29 +56,16 @@ let
     {% endif %}
   '';
 
-  ask = a: lead: {
+  invalid = a: {
     action = "notify.mobile_app_dafphone";
     data = {
-      title = "${a.name} : quelle durée ?";
-      message = "${lead}Durée du cycle en minutes (90, 1h30…). Sans réponse, cette question disparaît dans 30 min.";
+      title = "${a.name} : durée non comprise";
+      message = "« {{ text | trim }} » n'est pas une durée valide (90, 1h30…). Réessaie depuis la notification de suivi.";
       data = {
         tag = tag a;
         group = "Tâches";
         notification_icon = a.icon;
         inherit timeout;
-        actions = [
-          {
-            action = "${prefix a}REPLY";
-            title = "Durée…";
-            behavior = "textInput";
-            textInputButtonTitle = "Valider";
-            textInputPlaceholder = "90 ou 1h30";
-          }
-        ]
-        ++ map (p: {
-          action = "${prefix a}${toString p.minutes}";
-          inherit (p) title;
-        }) a.presets;
       };
     };
   };
@@ -136,7 +99,7 @@ in
     {
       id = "dafos_household_appliance_duration";
       alias = "Household · Appliance Duration";
-      description = "Au démarrage d'un cycle (lave-linge, sèche-linge, lave-vaisselle), demande sur dafphone la durée du cycle. La réponse (texte libre ou bouton) devient la durée attendue du cycle ; sans réponse en 30 min, la question disparaît. Géré dans Nix (modules/nixos/services/home-assistant/appliance_duration.nix).";
+      description = "Reçoit la durée du cycle (lave-linge, sèche-linge, lave-vaisselle) choisie depuis la notification de suivi sur dafphone (bouton ou texte libre) et en fait la durée attendue du cycle. Géré dans Nix (modules/nixos/services/home-assistant/appliance_duration.nix).";
       mode = "queued";
       triggers =
         (map (a: {
@@ -164,7 +127,7 @@ in
         {
           choose =
             (map (a: {
-              alias = "${a.name} : cycle démarré, poser la question";
+              alias = "${a.name} : cycle démarré, oublier la durée annoncée";
               conditions = [
                 {
                   condition = "trigger";
@@ -173,16 +136,14 @@ in
               ];
               sequence = [
                 {
-                  alias = "Oublier la durée annoncée du cycle précédent";
                   action = "input_number.set_value";
                   target.entity_id = declared a;
                   data.value = 0;
                 }
-                (ask a "")
               ];
             }) appliances)
             ++ (map (a: {
-              alias = "${a.name} : cycle terminé, effacer la question et la durée annoncée";
+              alias = "${a.name} : cycle terminé, effacer l'avis et la durée annoncée";
               conditions = [
                 {
                   condition = "trigger";
@@ -241,7 +202,7 @@ in
                     (clear a)
                   ];
                   "else" = [
-                    (ask a "« {{ text | trim }} » n'est pas une durée valide. ")
+                    (invalid a)
                   ];
                 }
               ];
