@@ -203,6 +203,14 @@ lib.mkForce {
     repeat = false;
     action = toggle-overview;
   };
+  # A Super pressed and released alone, from any device that bypasses kanata
+  # (e.g. a mouse button mapped to Super), opens the overview too. Release-only
+  # binds never fire when another key or button was pressed meanwhile.
+  # niri-flake renders repeat=true unless told, which niri rejects here.
+  "Mod" = {
+    repeat = false;
+    release = toggle-overview;
+  };
   # Super + the mouse forward (front side) button also toggles the overview.
   "Mod+MouseForward".action = toggle-overview;
 
