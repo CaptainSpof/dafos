@@ -54,6 +54,13 @@
 
     niri.url = "github:epireyn/niri-flake";
 
+    # biri: niri fork with virtual outputs, so punktfunk can stream each
+    # client at its own resolution. Trial on dafbox only (branch biri-dafbox).
+    biri = {
+      url = "github:barrulus/biri";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Sonora — native music streaming client (Spotify/YouTube Music/local)
     sonora = {
       url = "github:nolight132/sonora";

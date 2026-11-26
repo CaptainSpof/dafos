@@ -1,5 +1,25 @@
 {
   "nodes": {
+    "biri": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795613489,
+        "narHash": "sha256-uAClpVmk1GnPd1RgEEAS3OkN8GxIGI8cyM2rh56gGN0=",
+        "owner": "barrulus",
+        "repo": "biri",
+        "rev": "1006ead5c96406fb27b7e83eeb0b45df0ea84a22",
+        "type": "github"
+      },
+      "original": {
+        "owner": "barrulus",
+        "repo": "biri",
+        "type": "github"
+      }
+    },
     "bun2nix": {
       "inputs": {
         "flake-parts": "flake-parts_6",
@@ -1572,6 +1592,7 @@
     },
     "root": {
       "inputs": {
+        "biri": "biri",
         "claude-desktop": "claude-desktop",
         "comma": "comma",
         "dank-calendar": "dank-calendar",

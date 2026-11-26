@@ -269,6 +269,10 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
+  # Same biri build as the system (systems/x86_64-linux/dafbox); the config
+  # is validated against it.
+  programs.niri.package = lib.mkForce inputs.biri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
+
   programs.niri.settings.input = {
     tablet = {
       map-to-output = "DP-2";

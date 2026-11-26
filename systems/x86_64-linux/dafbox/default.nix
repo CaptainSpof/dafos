@@ -31,12 +31,14 @@ in
     gamescopeHdr = false;
     settings = {
       PUNKTFUNK_MGMT_BIND = "0.0.0.0:47991";
-      # Stock niri has no virtual outputs (that needs the biri fork), so
-      # stream a real monitor: the M27Q, as Remote Play does.
-      PUNKTFUNK_CAPTURE_MONITOR = "DP-2";
+      # No PUNKTFUNK_CAPTURE_MONITOR: biri gives each client a virtual
+      # output at its own size. Pin "DP-2" (the M27Q) again on stock niri.
     };
   };
   networking.firewall.allowedTCPPorts = [ 47991 ];
+
+  # biri replaces niri for the whole session (home side in daf@dafbox).
+  programs.niri.package = mkForce inputs.biri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
 
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
