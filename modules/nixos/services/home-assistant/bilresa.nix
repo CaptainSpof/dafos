@@ -19,8 +19,8 @@ let
       onDouble = [ { action = "script.power_on_desk_plug_and_turn_on_dafbox"; } ];
     }
     {
-      # Like "Véranda · Switch" (RODRET) and its "Véranda · Switch Extras"
-      # automation, since 2026-10-23
+      # Like the former "Véranda · Switch" RODRET (now the stove remote,
+      # ./rodret.nix) and its Extras automation, since 2026-10-23
       id = "veranda_button";
       alias = "Véranda · Button";
       lights = "light.veranda_lights_group";

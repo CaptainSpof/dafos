@@ -24,7 +24,6 @@ let
   radar = "binary_sensor.everything_presence_lite_61659c_occupancy";
   tv = "binary_sensor.veranda_maybe_daftv_running";
   activity = [
-    "sensor.veranda_switch_action"
     "sensor.veranda_cube_action"
     "event.veranda_button_button_1"
     "event.veranda_button_button_2"

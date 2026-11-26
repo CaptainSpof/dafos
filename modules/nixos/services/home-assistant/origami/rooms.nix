@@ -60,6 +60,7 @@
       presence = "binary_sensor.living_room_combined_presence_sensors";
       activity = [
         "sensor.living_room_remote_action"
+        "sensor.living_room_stove_remote_action"
       ];
       media = null;
       vacuum = "input_boolean.living_room_vacuum";
@@ -100,7 +101,6 @@
       climate = "climate.veranda_radiator";
       presence = "binary_sensor.everything_presence_lite_61659c_occupancy";
       activity = [
-        "sensor.veranda_switch_action"
         "sensor.veranda_cube_action"
       ];
       # The Google TV Streamer (Android TV Remote), which drives daftv over CEC

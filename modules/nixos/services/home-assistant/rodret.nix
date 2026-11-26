@@ -1,7 +1,7 @@
 # The extra actions of the IKEA RODRET switches, read from their Zigbee2MQTT
 # messages. Their on/off and dimming go through a direct Zigbee bind to the
-# room's group and need nothing here; Home Assistant only adds double presses
-# and the veranda's "off again: living room off".
+# room's group and need nothing here; Home Assistant only adds double presses.
+# The stove remote has no bind: Home Assistant does all of it.
 #
 # They replace UI automations built on the damru and EPMatt blueprints
 # (2026-10-23): damru's derived the Zigbee address from the device for ZHA and
@@ -27,39 +27,15 @@ let
       onDouble = [ { action = "script.power_on_desk_plug_and_turn_on_dafbox"; } ];
     }
     {
-      id = "veranda_switch";
-      alias = "Véranda · Switch";
-      onDouble = [ { action = "script.turn_on_and_setup_living_room_tv"; } ];
-      offDouble = [
-        {
-          action = "light.turn_off";
-          target.entity_id = [
-            "light.veranda_all_lights"
-            "light.living_room_ceiling_lights"
-          ];
-        }
-      ];
-      # The press itself turns the veranda off through the bind; when it was
-      # already off before this press (1.2 s: the double-press window plus
-      # margin), turn the living room ceiling off too
-      off = [
-        {
-          "if" = [
-            {
-              condition = "state";
-              entity_id = "light.veranda_ceiling_light";
-              state = "off";
-              "for".milliseconds = 1200;
-            }
-          ];
-          "then" = [
-            {
-              action = "light.turn_off";
-              target.entity_id = "light.living_room_ceiling_lights";
-            }
-          ];
-        }
-      ];
+      # The former "Véranda · Switch" (the veranda kept its BILRESA,
+      # ./bilresa.nix), next to the stove since 2026-11-26 and bound to
+      # nothing: both buttons go through the heating controller, which keeps
+      # its guards (45 min cooldown, plug back on before the IR command).
+      id = "living_room_stove_remote";
+      alias = "Living Room · Stove Remote";
+      description = "Bouton I : allumer le poêle, bouton O : l'éteindre (événements heating_stove_on / heating_stove_off du contrôleur de chauffage). Aucun bind Zigbee. Géré dans Nix (modules/nixos/services/home-assistant/rodret.nix).";
+      on = [ { event = "heating_stove_on"; } ];
+      off = [ { event = "heating_stove_off"; } ];
     }
   ];
 
@@ -67,6 +43,7 @@ let
     {
       id,
       alias,
+      description ? null,
       onDouble ? [ ],
       offDouble ? [ ],
       on ? [ ],
@@ -135,9 +112,13 @@ let
     {
       id = "dafos_rodret_${id}";
       alias = "${alias} · Extras";
-      description = "Doubles appuis${
-        if off != [ ] then " et second appui sur off" else ""
-      } du RODRET ${alias} ; marche/arrêt et variation passent par un bind Zigbee direct. Géré dans Nix (modules/nixos/services/home-assistant/rodret.nix).";
+      description =
+        if description != null then
+          description
+        else
+          "Doubles appuis${
+            if off != [ ] then " et second appui sur off" else ""
+          } du RODRET ${alias} ; marche/arrêt et variation passent par un bind Zigbee direct. Géré dans Nix (modules/nixos/services/home-assistant/rodret.nix).";
       mode = "single";
       max_exceeded = "silent";
       triggers = [

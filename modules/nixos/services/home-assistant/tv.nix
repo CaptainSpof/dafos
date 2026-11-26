@@ -1,6 +1,6 @@
 # Veranda TV (daftv) scripts: the start-up, called when the Google TV
 # Streamer wakes ("Véranda · daftv Controller", "Véranda · Cube Controller",
-# "Véranda · Switch Extras"), the speakers' own start-up (also on the cube and
+# "Véranda · Button"), the speakers' own start-up (also on the cube and
 # the Maison dashboard's TV pop-up), and the volume steps.
 #
 # They were UI scripts (scripts/media_players.yaml) that targeted devices by
