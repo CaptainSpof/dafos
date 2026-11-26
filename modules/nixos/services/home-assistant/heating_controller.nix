@@ -16,7 +16,7 @@
 # once it has burned 1 h, the stove is stopped when the living room has been ≥
 # 19.5 °C for 10 min before 20:30, then 1 °C above the Netatmo night setpoint
 # (stove-warm). During the day it is relit when the living
-# room has been below 18.5 °C for 10 min (stove-cold), until 21:00; no
+# room has been below 18.5 °C for 10 min (stove-cold), from the morning start until 21:00; no
 # automatic start after 21:00 (too late in the evening), manual starts still
 # work. To save the idle draw the plug is cut once the stove has been off and
 # cool for 15 min (or powered 20 min without starting), and switched back on 3
@@ -183,6 +183,10 @@ let
   ];
 
   valves = map (r: r.climate) rooms;
+
+  # Sets `start`: the stove's morning start, one hour before a dafphone alarm
+  # set between 06:00 and 10:00 today, else 06:00.
+  stoveStart = "{% set a = states('sensor.dafphone_next_alarm') | as_datetime(none) %}{% set a = a | as_local if a is not none else none %}{% set al = a.strftime('%H:%M') if a is not none and a.date() == now().date() else '' %}{% set start = ['06:00', (a - timedelta(hours=1)).strftime('%H:%M')] | max if '06:00' <= al <= '10:00' else '06:00' %}";
 
   # Netatmo setpoint from 05:00 until an hour after the stove's morning start
   # (stove_warmup_end); its schedule used to go to 18 °C at 05:30 and ran the
@@ -404,10 +408,17 @@ in
         {
           trigger = "template";
           id = "stove-cold";
-          alias = "Salon refroidi sous 18,5 °C depuis 10 min, poêle éteint, dernière commande il y a plus de 45 min (se réarme tout seul une fois le délai passé)";
+          # Only true between the morning start and 21:00, so it goes false
+          # every evening and fires again the next morning: when the room was
+          # already cold at 21:00 it stayed true all night and day, and a
+          # missed stove-morning (alarm dismissed after 06:00, start moved
+          # into the past) left the stove off all day (2026-11-26).
+          alias = "Salon refroidi sous 18,5 °C depuis 10 min, entre l'allumage du matin et 21:00, poêle éteint, dernière commande il y a plus de 45 min (se réarme tout seul une fois le délai passé, et chaque matin)";
           value_template = ''
             {% set last = states('input_datetime.heating_last_stove_command') | as_datetime(none) %}
-            {{ (states('sensor.living_room_current_temperature') | float(none) if has_value('sensor.living_room_current_temperature') else states('sensor.veranda_temperature_sensor_temperature') | float(none)) | float(99) < 18.5
+            ${stoveStart}
+            {{ start <= now().strftime('%H:%M') < '21:00'
+               and (states('sensor.living_room_current_temperature') | float(none) if has_value('sensor.living_room_current_temperature') else states('sensor.veranda_temperature_sensor_temperature') | float(none)) | float(99) < 18.5
                and is_state('binary_sensor.living_room_stove_is_maybe_burning', 'off')
                and (last is none or now() - last | as_local > timedelta(minutes=45)) }}'';
           for = {
@@ -431,7 +442,7 @@ in
           trigger = "template";
           id = "stove-morning";
           alias = "Allumage du poêle le matin : 06:00, ou une heure avant un réveil dafphone réglé entre 06:00 et 10:00";
-          value_template = "{% set a = states('sensor.dafphone_next_alarm') | as_datetime(none) %}{% set a = a | as_local if a is not none else none %}{% set al = a.strftime('%H:%M') if a is not none and a.date() == now().date() else '' %}{% set start = ['06:00', (a - timedelta(hours=1)).strftime('%H:%M')] | max if '06:00' <= al <= '10:00' else '06:00' %}{{ now().strftime(\"%H:%M\") == start }}";
+          value_template = "${stoveStart}{{ now().strftime(\"%H:%M\") == start }}";
         }
       ];
       conditions = [ ];
@@ -1058,7 +1069,7 @@ in
              and (is_state('input_select.heating_mode', 'Absent')
                   or (is_state('binary_sensor.global_home_is_occupied', 'off')
                       and states('sensor.heating_home_occupied_last_hour') | float(1) < 0.02)) }}'';
-        stove_start = "{% set a = states('sensor.dafphone_next_alarm') | as_datetime(none) %}{% set a = a | as_local if a is not none else none %}{% set al = a.strftime('%H:%M') if a is not none and a.date() == now().date() else '' %}{% set start = ['06:00', (a - timedelta(hours=1)).strftime('%H:%M')] | max if '06:00' <= al <= '10:00' else '06:00' %}{{ start }}";
+        stove_start = "${stoveStart}{{ start }}";
         # The stove heats the living room alone for its first hour: the
         # morning hold keeps Netatmo (so the boiler) at 16 °C until then.
         # Keys render sorted, so this one may use stove_start and wake may
