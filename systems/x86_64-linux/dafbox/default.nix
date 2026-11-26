@@ -15,7 +15,22 @@ in
   imports = [
     ./hardware.nix
     ./disko.nix
+    inputs.punktfunk.nixosModules.default
   ];
+
+  # Trialling punktfunk next to Sunshine and Polaris. Native plane only
+  # (gamestream off), so the one port it would share with Sunshine is the
+  # mgmt API on 47990: moved to 47991, which openFirewall does not follow.
+  # No autostart: `systemctl --user start punktfunk-host punktfunk-web`.
+  services.punktfunk.host = {
+    enable = true;
+    users = [ "daf" ];
+    openFirewall = true;
+    # Skips a from-source gamescope build; HDR off the gamescope backend only.
+    gamescopeHdr = false;
+    settings.PUNKTFUNK_MGMT_BIND = "0.0.0.0:47991";
+  };
+  networking.firewall.allowedTCPPorts = [ 47991 ];
 
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 

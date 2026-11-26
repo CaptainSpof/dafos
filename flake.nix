@@ -242,6 +242,14 @@
     # what nix-opendeck.cachix.org has built (Rust + Deno otherwise).
     opendeck.url = "github:missmoode/nix-opendeck";
 
+    # punktfunk game-streaming host (trial on dafbox next to Sunshine/Polaris).
+    # nix-stable moves only on release tags. Its NixOS module builds the host
+    # from our nixpkgs anyway, so following ours costs nothing.
+    punktfunk = {
+      url = "git+https://git.unom.io/unom/punktfunk?ref=nix-stable";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs = {
