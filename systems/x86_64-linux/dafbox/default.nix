@@ -28,7 +28,12 @@ in
     openFirewall = true;
     # Skips a from-source gamescope build; HDR off the gamescope backend only.
     gamescopeHdr = false;
-    settings.PUNKTFUNK_MGMT_BIND = "0.0.0.0:47991";
+    settings = {
+      PUNKTFUNK_MGMT_BIND = "0.0.0.0:47991";
+      # Stock niri has no virtual outputs (that needs the biri fork), so
+      # stream a real monitor: the M27Q, as Remote Play does.
+      PUNKTFUNK_CAPTURE_MONITOR = "DP-2";
+    };
   };
   networking.firewall.allowedTCPPorts = [ 47991 ];
 
