@@ -21,9 +21,10 @@ in
   # Trialling punktfunk next to Sunshine and Polaris. Native plane only
   # (gamestream off), so the one port it would share with Sunshine is the
   # mgmt API on 47990: moved to 47991, which openFirewall does not follow.
-  # No autostart: `systemctl --user start punktfunk-host punktfunk-web`.
+  # Starts with the user session; the web console follows autoStart.
   services.punktfunk.host = {
     enable = true;
+    autoStart = true;
     users = [ "daf" ];
     openFirewall = true;
     # Skips a from-source gamescope build; HDR off the gamescope backend only.
