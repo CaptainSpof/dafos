@@ -275,21 +275,34 @@ in
 
   # biri-only options niri-flake's typed settings don't know: a raw KDL
   # include (a store path, so `niri validate` checks it at build time).
-  # Overview zoom presets on Mod+Ctrl+wheel
-  # (Mod+wheel stays workspace switching).
-  programs.niri.settings.includes = lib.mkAfter [
-    {
-      path = "${pkgs.writeText "biri.kdl" ''
-        overview {
-            zoom-presets 0.5 0.25 0.1
-        }
-        binds {
-            Mod+Ctrl+WheelScrollUp cooldown-ms=150 { overview-zoom-in; }
-            Mod+Ctrl+WheelScrollDown cooldown-ms=150 { overview-zoom-out; }
-        }
-      ''}";
-    }
-  ];
+  # Overview zoom presets. niri binds can't depend on the overview state, so
+  # Mod+wheel runs a script: zoom while the overview is open, switch
+  # workspace otherwise (overrides the Mod+wheel binds of the niri module).
+  programs.niri.settings.includes =
+    let
+      niri = lib.getExe config.programs.niri.package;
+      wheel = pkgs.writeShellScript "niri-mod-wheel" ''
+        if ${niri} msg --json overview-state | ${lib.getExe pkgs.jq} -e .is_open >/dev/null; then
+          [ "$1" = up ] && action=overview-zoom-in || action=overview-zoom-out
+        else
+          action=focus-workspace-$1
+        fi
+        exec ${niri} msg action "$action"
+      '';
+    in
+    lib.mkAfter [
+      {
+        path = "${pkgs.writeText "biri.kdl" ''
+          overview {
+              zoom-presets 0.5 0.25 0.1
+          }
+          binds {
+              Mod+WheelScrollUp cooldown-ms=150 { spawn "${wheel}" "up"; }
+              Mod+WheelScrollDown cooldown-ms=150 { spawn "${wheel}" "down"; }
+          }
+        ''}";
+      }
+    ];
 
   programs.niri.settings.input = {
     tablet = {
