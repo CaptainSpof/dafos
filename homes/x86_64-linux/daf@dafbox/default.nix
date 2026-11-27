@@ -275,17 +275,13 @@ in
 
   # biri-only options niri-flake's typed settings don't know: a raw KDL
   # include (a store path, so `niri validate` checks it at build time).
-  # Multi-monitor carousel overview + zoom presets on Mod+Ctrl+wheel
+  # Overview zoom presets on Mod+Ctrl+wheel
   # (Mod+wheel stays workspace switching).
   programs.niri.settings.includes = lib.mkAfter [
     {
       path = "${pkgs.writeText "biri.kdl" ''
         overview {
             zoom-presets 0.5 0.25 0.1
-            consolidated-carousel {
-                reveal-zoom 0.48
-                assembled-zoom 0.22
-            }
         }
         binds {
             Mod+Ctrl+WheelScrollUp cooldown-ms=150 { overview-zoom-in; }
