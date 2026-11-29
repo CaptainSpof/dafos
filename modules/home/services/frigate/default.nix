@@ -145,8 +145,15 @@ in
         };
         # Port 5000 has no authentication of its own: Authelia guards the
         # Traefik route, and Home Assistant's Frigate integration (native, on
-        # this host) uses the loopback port.
-        ports = [ "127.0.0.1:5000:5000" ];
+        # this host) uses the loopback port. 8554 is the RTSP restream the
+        # integration hands HA as camera.dafindoorcam's stream source
+        # (rtsp://127.0.0.1:8554/<camera>): without it HA's own player, the one
+        # in picture-entity cards and the more-info dialog, gets a 404 and shows
+        # a frozen snapshot. go2rtc has no auth, so loopback only.
+        ports = [
+          "127.0.0.1:5000:5000"
+          "127.0.0.1:8554:8554"
+        ];
         # Only the Intel GPU: given all of /dev/dri, preset-vaapi picked
         # renderD129 (nouveau), which cannot decode H.264 High, and detect
         # crash-looped.

@@ -655,7 +655,9 @@ in
       enable = true;
       settings = {
         api.listen = "127.0.0.1:1984";
-        rtsp.listen = "127.0.0.1:8554";
+        # Off: nothing reads it, and 127.0.0.1:8554 belongs to Frigate's
+        # restream (see the frigate HM module), which HA streams from.
+        rtsp.listen = "";
         webrtc.listen = ":8555";
       };
     };
