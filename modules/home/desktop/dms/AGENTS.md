@@ -108,6 +108,13 @@ goes in `enforcedSettings`, which the `dmsEnforcedSettings` activation patches
 back on every switch. `calendarBackend` is there because a schema migration had
 already reset it to `auto`, silently emptying the dash's calendar card.
 
+## Hidden tray icons
+
+`dafos.desktop.dms.hiddenTrayIds` owns `session.json` `hiddenTrayIds` on hosts
+that set it: an icon hidden or shown in the DMS UI is reverted by the next
+switch unless the host's list follows. DMS matches ids exactly, so an app whose
+tray id carries its PID (`trayid<digits>`) cannot be hidden this way.
+
 ## Bars: the module owns the vocabulary, hosts own the layout
 
 dafbox and daftop do not share a bar layout, and **this module holds no host

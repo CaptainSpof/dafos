@@ -30,6 +30,16 @@ in
       niri.screencastOutput = "DP-2";
 
       dms = {
+        hiddenTrayIds = [
+          "MoonDeckBuddy"
+          "Sunshine"
+          "dank-calendar"
+          "punktfunk-tray"
+          "sonora"
+          "tray-icon tray app opendeck"
+          "vicinae"
+        ];
+
         # Main bar everywhere; the vertical utility bar only on the secondary
         # LG panel, so it never covers the M27Q that games and Remote Play
         # stream from.

@@ -152,6 +152,11 @@ in
       "org.kde.dolphin"
     ] "App IDs (desktop-entry basenames) pinned to the DMS dock, in order. Override per host.";
 
+    hiddenTrayIds = mkOpt (with lib.types; nullOr (listOf str)) null ''
+      System-tray item ids hidden in the DMS bar; every other icon stays visible.
+      Replaces the list on each switch. null leaves it to DMS.
+    '';
+
     # Bars and dock. The defaults here are the generic ones — a host that wants
     # a bar on a particular panel assembles `configs` itself from `parts`, in
     # its own homes/daf@<host>/default.nix. See ./bar.nix.
@@ -383,6 +388,22 @@ in
         ${pkgs.systemd}/bin/systemctl --user restart dms.service 2>/dev/null || true
       fi
     '';
+
+    # Hidden tray icons (session.json `hiddenTrayIds`), patched like dmsDockApps,
+    # which has already created the file by the time this runs.
+    home.activation.dmsHiddenTrayIds = mkIf (cfg.hiddenTrayIds != null) (
+      config.lib.dag.entryAfter [ "dmsDockApps" ] ''
+        session=${lib.escapeShellArg dmsSessionPath}
+        ids=${lib.escapeShellArg (builtins.toJSON cfg.hiddenTrayIds)}
+        if [ -f "$session" ] && ! ${pkgs.jq}/bin/jq -e --argjson ids "$ids" \
+          '.hiddenTrayIds == $ids' "$session" >/dev/null; then
+          tmp=$(mktemp)
+          ${pkgs.jq}/bin/jq --argjson ids "$ids" '.hiddenTrayIds = $ids' "$session" > "$tmp" \
+            && run mv "$tmp" "$session"
+          ${pkgs.systemd}/bin/systemctl --user restart dms.service 2>/dev/null || true
+        fi
+      ''
+    );
 
     # Weather location: drive DMS's weather off dafos.user.location rather than
     # its IP-based auto location.
