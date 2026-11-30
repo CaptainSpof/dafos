@@ -11,6 +11,7 @@
       config,
       lib,
       pkgs,
+      utils,
       ...
     }:
 
@@ -48,6 +49,11 @@
         user:
         pkgs.writeShellScript "alert-unit-failure" ''
           unit="$1"
+          # systemd also fires OnFailure when Restart= is about to retry the
+          # unit (SubState auto-restart): only a unit that stays down alerts.
+          case "$(${pkgs.systemd}/bin/systemctl ${optionalString user "--user"} show -p SubState --value "$unit")" in
+            auto-restart*) exit 0 ;;
+          esac
           logs=$(${pkgs.systemd}/bin/journalctl ${optionalString user "--user"} -u "$unit" -n 5 -o cat --no-pager || true)
           exec ${getExe alert} "${host} : $unit en échec" "$logs"
         '';
@@ -197,14 +203,26 @@
           }
         ];
 
-        # OnFailure only fires once a unit is marked failed, so a service that
-        # restarts itself only alerts after it exhausts its start limit.
+        # OnFailure also fires on each automatic restart; the alert script
+        # drops those, so a service that restarts itself only alerts after it
+        # exhausts its start limit.
         systemd.services =
           genAttrs cfg.units (_: {
             onFailure = [ "alert-failure@%n.service" ];
           })
           // {
             "alert-failure@" = failureTemplate false;
+            # smartd exits ("Unable to register a device") when a listed disk is
+            # not there yet: the dock disks appear ~5 s after smartd starts at boot.
+            smartd = mkIf cfg.smartd.enable (
+              let
+                disks = map (d: "${utils.escapeSystemdPath d}.device") cfg.smartd.satDevices;
+              in
+              {
+                wants = disks;
+                after = disks;
+              }
+            );
           };
         # For the rootless podman stacks: their quadlets point OnFailure here.
         systemd.user.services."alert-failure@" = failureTemplate true;
