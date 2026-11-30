@@ -9,8 +9,11 @@ substitutions:
   # Ignore the touch or turn that wakes a dark screen, so waking it never
   # starts or stops anything.
   wake_guard_ms: "600"
-  # Horizontal travel (raw panel pixels) that makes a touch a swipe.
-  swipe_px: "60"
+  # Horizontal travel (raw panel pixels) that makes a touch a swipe...
+  swipe_px: "45"
+  # ...and the most a finger may move for a tap or a long press. A touch in
+  # between does nothing: an unsure swipe never starts, pauses or cancels.
+  tap_px: "20"
   # Deep sleep after this long idle with nothing running; the knob or a touch
   # wakes it (a reboot, ~3 s to the screen, longer to Home Assistant).
   sleep_after: 60s
@@ -148,13 +151,20 @@ touchscreen:
       allow_other_uses: true
     reset_pin: GPIO10
     on_touch:
-      - lambda: "id(touch_dx) = 0;"
+      - lambda: |-
+          id(touch_dx) = 0;
+          id(touch_travel) = 0;
       - script.execute: wake
-    # Horizontal travel of the finger since it landed, for swipes (see tap).
+    # Furthest travel of the finger since it landed, for swipes (see tap).
+    # The furthest, not the latest: the CST816 reports few points, and the
+    # last one before release often lags far behind the finger.
     on_update:
       - lambda: |-
           for (auto &t : touches) {
-            id(touch_dx) = (int) t.x - (int) t.x_org;
+            int dx = (int) t.x - (int) t.x_org;
+            int dy = (int) t.y - (int) t.y_org;
+            if (abs(dx) > abs(id(touch_dx))) id(touch_dx) = dx;
+            id(touch_travel) = std::max(id(touch_travel), std::max(abs(dx), abs(dy)));
             break;
           }
 output:
@@ -349,8 +359,12 @@ globals:
   - id: done_ms
     type: std::array<uint32_t, 3>
     initial_value: "{0, 0, 0}"
-  # Horizontal travel of the current/last touch, in raw panel pixels.
+  # Furthest horizontal travel of the current/last touch, in raw panel
+  # pixels, and its furthest travel along either axis.
   - id: touch_dx
+    type: int
+    initial_value: "0"
+  - id: touch_travel
     type: int
     initial_value: "0"
   # The slot on screen.
@@ -671,7 +685,7 @@ script:
                 delta: !lambda "return id(touch_dx) > 0 ? 1 : -1;"
       - if:
           condition:
-            lambda: "return abs(id(touch_dx)) <= ${swipe_px} && millis() - id(wake_ms) >= ${wake_guard_ms};"
+            lambda: "return id(touch_travel) <= ${tap_px} && millis() - id(wake_ms) >= ${wake_guard_ms};"
           then:
             - if:
                 condition:
@@ -711,7 +725,7 @@ script:
       - if:
           condition:
             # A slow swipe outlasts the long-press time: not a cancel.
-            lambda: "return abs(id(touch_dx)) <= ${swipe_px} && (id(state)[id(sel)] == 1 || id(state)[id(sel)] == 2);"
+            lambda: "return id(touch_travel) <= ${tap_px} && (id(state)[id(sel)] == 1 || id(state)[id(sel)] == 2);"
           then:
             - script.execute:
                 id: stop
