@@ -8,6 +8,10 @@
 # only reprices the current day. A monthly utility_meter adds the days up, and
 # the dashboard's statistics graphs sum the daily sensors with "change".
 #
+# input_number.electricity_month_offset picks the month the pop-up's "Par
+# mois" block shows (0 = this month, 1 = last month…): its ‹ › arrows step it,
+# and it falls back to this month after 5 minutes so the pop-up opens on it.
+#
 # The stove is here for its plug too; its pellets are in heating_cost.nix.
 # laundry_plug_energy and basement_switch_energy are left out: both have
 # counted nothing for a month (an old plug, a switch with nothing on it).
@@ -123,6 +127,45 @@ in
     ]) devices
     ++ [ (meter "electricity_total_cost_month" "sensor.electricity_total_cost_today" "monthly") ]
   );
+
+  input_number.electricity_month_offset = {
+    name = "Électricité · Mois affiché";
+    icon = "mdi:calendar-month";
+    min = 0;
+    max = 12;
+    step = 1;
+    mode = "box";
+  };
+
+  automations = [
+    {
+      id = "dafos_electricity_month_offset_reset";
+      alias = "Électricité · Retour au mois en cours";
+      description = "Remet la page Électricité sur le mois en cours 5 min après le dernier changement de mois. Géré dans Nix (modules/nixos/services/home-assistant/electricity_cost.nix).";
+      mode = "single";
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = "input_number.electricity_month_offset";
+          "for".minutes = 5;
+        }
+      ];
+      conditions = [
+        {
+          condition = "numeric_state";
+          entity_id = "input_number.electricity_month_offset";
+          above = 0;
+        }
+      ];
+      actions = [
+        {
+          action = "input_number.set_value";
+          target.entity_id = "input_number.electricity_month_offset";
+          data.value = 0;
+        }
+      ];
+    }
+  ];
 
   templates = [
     {

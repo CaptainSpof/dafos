@@ -555,7 +555,8 @@ in
             ++ trvExternalSensors.automations
             ++ co2.automations
             ++ divoom.automations
-            ++ hellofresh.automations;
+            ++ hellofresh.automations
+            ++ electricityCost.automations;
           "automation ui" = "!include automations.yaml";
           "scene ui" = "!include scenes.yaml";
           "script ui" = "!include_dir_merge_named scripts/";
@@ -599,7 +600,8 @@ in
             // pellets.input_number
             // applianceDuration.input_number
             // heatingCost.input_number
-            // verandaLights.input_number;
+            // verandaLights.input_number
+            // electricityCost.input_number;
           utility_meter = heatingCost.utility_meter // electricityCost.utility_meter;
           input_text = import ./sensors/input_texts.nix // appliancePrograms.input_text;
           sensor = [
