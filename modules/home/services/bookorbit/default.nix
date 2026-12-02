@@ -30,7 +30,11 @@ in
   options.${namespace}.services.bookorbit = {
     enable = mkEnableOption "Whether or not to configure BookOrbit.";
     subDomain = mkOpt types.str "book" "The subdomain for the service.";
-    aliases = mkOpt (types.listOf types.str) [ "bookorbit" ] "Subdomains that redirect to `subDomain`.";
+    aliases = mkOpt (types.listOf types.str) [
+      "bookorbit"
+      # Calibre-Web Automated's former hostname, retired 2026-12.
+      "livre"
+    ] "Subdomains that redirect to `subDomain`.";
     normalizer.enable = mkBoolOpt false ''
       Hourly job that rewrites provider genres, tags and languages to the
       library's own list (normalizer-rules.json), with a local LLM for unknown

@@ -173,7 +173,6 @@ let
       page = "medias";
       containers = [
         "bookorbit"
-        "calibre"
         "grimmory"
         "shelfmark"
       ];
@@ -324,7 +323,6 @@ let
     bar-assistant-salt-rim = "Recettes de cocktails et inventaire du bar";
     bazarr = "Sous-titres";
     bookorbit = "Espace de lecture";
-    calibre = "Bibliothèque d'ebooks";
     crowdsec = "Protection collaborative contre les attaques";
     donetick = "Tâches du quotidien";
     excalidash = "Tableau blanc et schémas";

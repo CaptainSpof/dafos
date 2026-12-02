@@ -181,7 +181,8 @@ in
         enable = true;
         extraPaths = [
           "/home/daf/Documents"
-          # Undeclared-by-design local libraries (grimmory, bookorbit, calibre).
+          # Undeclared-by-design local libraries (grimmory, bookorbit, and the
+          # retired Calibre-Web Automated one until its data is dropped).
           "/mnt/calibre"
           "/mnt/grimmory"
           "/mnt/bookorbit"

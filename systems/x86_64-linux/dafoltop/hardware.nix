@@ -108,8 +108,8 @@ in
   };
 
   systemd.tmpfiles.rules = [
-    "d /mnt/livres 0775 calibre calibre - -"
-    # Book libraries (calibre, grimmory, bookorbit) that live on the root disk.
+    # Book libraries (grimmory, bookorbit; calibre is Calibre-Web Automated's,
+    # retired 2026-12 and kept until its data is dropped) on the root disk.
     # They existed only as container bind-mount sources, so a reinstall would
     # have produced empty libraries. Owners match what is on disk today.
     "d /mnt/calibre 0755 daf users - -"
