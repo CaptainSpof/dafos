@@ -166,10 +166,14 @@ in
           state_class = "total_increasing";
           state = ''
             {% set pellets = states('sensor.heating_stove_today') | float * states('${bagPrice}') | float / [states('${autonomy}') | float, 1] | max %}
-            {% set power = states('${stoveEnergyToday}') | float(0) * states('${electricityPrice}') | float %}
-            {{ (pellets + power) | round(2) }}
+            {% set power = states('${stoveEnergyToday}') | float * states('${electricityPrice}') | float %}
+            {# The plug's meter resets at midnight up to a minute before the burn
+               hours do: hold 0 meanwhile, a step down would count as a reset. #}
+            {{ 0 if now().hour == 0 and now().minute < 2 else (pellets + power) | round(2) }}
           '';
-          availability = "{{ has_value('sensor.heating_stove_today') and has_value('${bagPrice}') and has_value('${autonomy}') and has_value('${electricityPrice}') }}";
+          # Unavailable, not lower, while the plug's meter has no value (startup):
+          # a dip would count as a reset and add the whole day again.
+          availability = "{{ has_value('sensor.heating_stove_today') and has_value('${stoveEnergyToday}') and has_value('${bagPrice}') and has_value('${autonomy}') and has_value('${electricityPrice}') }}";
           attributes = {
             pellets = "{{ (states('sensor.heating_stove_today') | float(0) * states('${bagPrice}') | float(0) / [states('${autonomy}') | float(0), 1] | max) | round(2) }}";
             electricity = "{{ (states('${stoveEnergyToday}') | float(0) * states('${electricityPrice}') | float(0)) | round(2) }}";
