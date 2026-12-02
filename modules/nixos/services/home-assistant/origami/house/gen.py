@@ -14,7 +14,8 @@ Facade coords: u from the left of the facade (as seen from the street), d inward
 """
 import math, os, re
 
-C, S = math.cos(math.radians(30)), 0.5
+# camera: yaw turns the facade towards the viewer (45 = isometric), pitch tilts it down
+YAW, PITCH = math.radians(31), math.radians(33)
 FW, DP = 70, 46
 PL, EAVE, RIDGE, OV = 9, 45, 74, 3
 K = (RIDGE - EAVE) / (DP / 2 + OV)
@@ -32,8 +33,9 @@ MARK = []      # out[] slice holding the roof and the dormers
 
 
 def P(x, y, z):
-    a, b = DP - x, y
-    X, Y = (a - b) * C, -(a + b) * S - z
+    a, b = DP - x, y              # back from the facade, along it from the party wall
+    X = a * math.sin(YAW) - b * math.cos(YAW)
+    Y = -(a * math.cos(YAW) + b * math.sin(YAW)) * math.sin(PITCH) - z * math.cos(PITCH)
     BB[:] = [min(BB[0], X), min(BB[1], Y), max(BB[2], X), max(BB[3], Y)]
     return X, Y
 
@@ -116,11 +118,25 @@ def dormer(u1, u2, room):
 
 def draw():
     # ground: front yard, the garden strip, the gravel drive with brick borders
-    lbox(-16, FW + 10, -26, DP + 24, -3, 0, "#cbbf9f", "#a99c7c", "#b9ad8d")
-    poly([L(-16, .01, -26), L(24, .01, -26), L(26, .01, -9), L(20, .01, 0), L(-16, .01, 0)], SOIL)
-    poly([L(26, .02, -9), L(26, .02, -26), L(68, .02, -26), L(44, .02, -9)], GRAVEL)
+    # a soft-edged patch of lawn, like the stock house, instead of a slab
+    out.append('<defs><filter id="soft" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="1.6"/></filter>'
+               '<filter id="shade" x="-.3" y="-.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="3"/></filter></defs>')
+    uc, dc, ru, rd = FW / 2 - 2, (DP - 6) / 2, FW / 2 + 16, DP / 2 + 26
+    rim = []
+    for k in range(72):
+        t = 2 * math.pi * k / 72
+        w = 1 + .05 * math.sin(3 * t + 1) + .03 * math.sin(7 * t)
+        cu, cd = math.cos(t), math.sin(t)
+        rim.append(L(uc + ru * w * math.copysign(abs(cu) ** .55, cu), 0, dc + rd * w * math.copysign(abs(cd) ** .55, cd)))
+    out.append(f'<clipPath id="lawn"><polygon points="{pts(rim)}"/></clipPath>')
+    out.append(f'<polygon points="{pts(rim)}" fill="#bec697" filter="url(#soft)"/>')
+    out.append(f'<polygon points="{pts([L(-2, 0, -3), L(FW + 2, 0, -3), L(FW + 2, 0, DP + 20), L(-2, 0, DP + 20)])}" fill="#5b4c3c" opacity=".28" filter="url(#shade)"/>')
+    out.append('<g clip-path="url(#lawn)" opacity=".9">')
+    poly([L(-16, .01, -40), L(24, .01, -40), L(26, .01, -9), L(20, .01, 0), L(-16, .01, 0)], SOIL)
+    poly([L(26, .02, -9), L(26, .02, -40), L(44, .02, -40), L(44, .02, -9)], GRAVEL)
     for u in (24, 44):
-        poly([L(u, .03, -9), L(u + 2.5, .03, -9), L(u + 2.5, .03, -26), L(u, .03, -26)], "#a8604c")
+        poly([L(u, .03, -9), L(u + 2.5, .03, -9), L(u + 2.5, .03, -40), L(u, .03, -40)], "#a8604c")
+    out.append('</g>')
 
     # veranda at the back, against the party wall: brick base, glass, flat roof
     VB = DP + 18
