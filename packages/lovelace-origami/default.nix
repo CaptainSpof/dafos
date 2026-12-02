@@ -6,13 +6,13 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "lovelace-origami";
-  version = "3.0";
+  version = "3.1";
 
   src = fetchFromGitHub {
     owner = "hazymorning";
     repo = "origami";
     rev = "V${version}";
-    hash = "sha256-GncMXdoLFGJ5TmVRweQVdQYNIMiWUqWK9N7U3Zv6ABI=";
+    hash = "sha256-QLdMrU2xQGGAUQ0zjC7DOdiAfSCucScDij6BUb8sJ0k=";
   };
 
   dontBuild = true;
@@ -44,7 +44,8 @@ stdenvNoCC.mkDerivation rec {
     # Read straight from the source, not served: the theme for frontend.themes
     # and the Bubble Card modules copied into /var/lib/hass/bubble_card/modules.
     # Since 3.0 the modules take their words from Home Assistant, so the state
-    # lines are French without a patch.
+    # lines are French without a patch. The `origami_*.yaml` glob also picks up
+    # modules added upstream, such as 3.1's origami_graph.
     themes = "${src}/themes";
     bubbleCardModules = "${src}/bubble_card/modules";
   };

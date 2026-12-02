@@ -6,23 +6,26 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "lovelace-origami-weather";
-  version = "1.6.1";
+  version = "1.7";
 
   src = fetchFromGitHub {
     owner = "hazymorning";
     repo = "origami_weather";
     rev = "V${version}";
-    hash = "sha256-U24zKC63wxiAWAwMkwC58pCMhD1W0lC/k7m+8I/ztVY=";
+    hash = "sha256-ZkCge2YfVdLRVZWYD+5YxE5akHrwFviJDu/ZVblLQuk=";
   };
 
   dontBuild = true;
 
-  # Since 1.6.1 the card ships as one bundle in dist/. It keeps its subdir so
-  # the registered resource URL does not change.
+  # Since 1.7 dist/ holds the entry plus chunks it import()s relatively (the
+  # editor, layouts, images) and the diorama pictures, so all of it is
+  # installed. It keeps its subdir so the registered resource URL does not
+  # change.
   installPhase = ''
     runHook preInstall
 
-    install -Dm644 dist/origami-weather.js $out/origami-weather/origami-weather.js
+    mkdir -p $out/origami-weather
+    cp -r dist/. $out/origami-weather/
 
     runHook postInstall
   '';
