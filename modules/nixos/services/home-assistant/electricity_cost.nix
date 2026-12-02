@@ -177,9 +177,10 @@ in
           inherit (d) icon;
           unit_of_measurement = "€";
           state_class = "total_increasing";
-          # The daily meter is unknown until its source first reports today
-          state = "{{ (states('${energyToday d}') | float(0) * states('${price}') | float) | round(2) }}";
-          availability = "{{ has_value('${price}') }}";
+          # Unavailable, not 0, while the meter has no value (startup): a dip
+          # to 0 would count as a reset and add the whole day again.
+          state = "{{ (states('${energyToday d}') | float * states('${price}') | float) | round(2) }}";
+          availability = "{{ has_value('${price}') and has_value('${energyToday d}') }}";
         }) devices
         ++ [
           {
@@ -189,10 +190,14 @@ in
             icon = "mdi:lightning-bolt";
             unit_of_measurement = "€";
             state_class = "total_increasing";
-            state = "{{ ((${
+            # The meters reset one by one at midnight, and each step down would
+            # count as a reset adding the rest again: hold 0 for that minute.
+            state = "{{ 0 if now().hour == 0 and now().minute == 0 else ((${
               concatMapStringsSep " + " (d: "states('${energyToday d}') | float(0)") devices
             }) * states('${price}') | float) | round(2) }}";
-            availability = "{{ has_value('${price}') }}";
+            availability = "{{ has_value('${price}') and ${
+              concatMapStringsSep " and " (d: "has_value('${energyToday d}')") devices
+            } }}";
           }
         ];
     }
