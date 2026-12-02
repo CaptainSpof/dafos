@@ -183,6 +183,7 @@ in
 
       graphical = {
         apps.handy = enabled;
+        apps.orca-slicer = enabled;
         browsers = {
           firefox = {
             enable = true;
