@@ -754,8 +754,12 @@ in
     # Not tmpfiles `C+`: it never replaces a file that exists, so 2.0 stayed in
     # place after the 3.0 bump. Runs as hass; mode 0644 so the next install,
     # or the module editor, can overwrite the read-only store copy.
+    # The Maison weather card's house (origami/house, drawn by its gen.py) is
+    # served from /config/www as /local/home/. HA only serves /local when www
+    # exists at startup, hence the tmpfiles rule.
     systemd.services.home-assistant.preStart = lib.mkAfter ''
       install -m 0644 -t /var/lib/hass/bubble_card/modules ${pkgs.dafos.lovelace-origami.bubbleCardModules}/origami_*.yaml
+      install -m 0644 -t /var/lib/hass/www/home ${./origami/house}/*.svg
     '';
 
     systemd.tmpfiles.rules = [
@@ -763,6 +767,8 @@ in
       "d /var/lib/hass/custom_templates 0775 hass hass -"
       "d /var/lib/hass/bubble_card 0755 hass hass -"
       "d /var/lib/hass/bubble_card/modules 0755 hass hass -"
+      "d /var/lib/hass/www 0755 hass hass -"
+      "d /var/lib/hass/www/home 0755 hass hass -"
     ]
     # lsismeiro's light hook, patched for HA 2026.10's colour temperature in
     # kelvins (see the file's header). Linked over the UI-imported copy, so a
