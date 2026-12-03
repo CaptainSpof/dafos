@@ -23,12 +23,6 @@
       modctl = inputs.modctl.packages.${pkgs.stdenv.hostPlatform.system}.modctl;
     in
     {
-      # shortcut: old name kept while daf@dafbox still sets it; drop once it
-      # says programs.modctl.
-      imports = [
-        (lib.mkRenamedOptionModule [ "dafos" "programs" "nxm-handler" ] [ "dafos" "programs" "modctl" ])
-      ];
-
       options.dafos.programs.modctl.enable =
         lib.mkEnableOption "modctl, the Nexus Mods manager and nxm:// handler";
 
