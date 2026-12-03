@@ -13,8 +13,9 @@
 # and it falls back to this month after 5 minutes so the pop-up opens on it.
 #
 # The stove is here for its plug too; its pellets are in heating_cost.nix.
-# laundry_plug_energy and basement_switch_energy are left out: both have
-# counted nothing for a month (an old plug, a switch with nothing on it).
+# laundry_dehumidifier_energy and basement_switch_energy are left out: both
+# had counted nothing for a month (the dehumidifier's plug, a switch with
+# nothing on it).
 { lib }:
 
 let
@@ -85,10 +86,11 @@ let
       icon = "mdi:bed";
     }
     {
-      id = "bedroom_ac";
-      name = "Clim chambre";
-      energy = "sensor.bedroom_portable_a_c_energy";
-      icon = "mdi:air-conditioner";
+      # The former bedroom portable A/C plug, by the stove since 2026-12-03
+      id = "ash_vacuum";
+      name = "Aspirateur cendres";
+      energy = "sensor.living_room_ash_vacuum_energy";
+      icon = "mdi:vacuum";
     }
     {
       id = "stove";
