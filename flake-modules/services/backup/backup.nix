@@ -65,7 +65,11 @@
       ++ optionals config.services.home-assistant.enable [ "/var/lib/hass" ]
       ++ optionals config.services.zigbee2mqtt.enable [ "/var/lib/zigbee2mqtt" ]
       ++ optionals config.services.mosquitto.enable [ "/var/lib/mosquitto" ]
-      ++ optionals config.services.tailscale.enable [ "/var/lib/tailscale" ];
+      ++ optionals config.services.tailscale.enable [ "/var/lib/tailscale" ]
+      # The Matter fabric's root key and the Thread network credentials: losing
+      # either means factory-resetting and re-pairing every device (2026-12-03).
+      ++ optionals config.services.matter-server.enable [ "/var/lib/private/matter-server" ]
+      ++ optionals config.services.openthread-border-router.enable [ "/var/lib/thread" ];
 
       exclude = [
         # Home Assistant: the recorder database is history (graphs, statistics) and

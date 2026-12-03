@@ -111,6 +111,22 @@ _: {
         # The server runs it from PATH
         systemd.services.matter-server.path = [ otaProvider ];
 
+        # chip.json holds the fabric's root CA key, and the CHIP SDK rewrites it
+        # in place. A power cut mid-write left it empty on 2026-12-03; the server
+        # then created a new fabric and every paired device was lost. Keep the
+        # last readable copy and put it back when the file is unreadable.
+        systemd.services.matter-server.serviceConfig.ExecStartPre = [
+          (pkgs.writeShellScript "matter-server-keep-chip-json" ''
+            f="$STATE_DIRECTORY/chip.json"
+            if ${lib.getExe pkgs.jq} -e 'length > 0' "$f" >/dev/null 2>&1; then
+              cp "$f" "$f.last-good"
+            elif [ -s "$f.last-good" ]; then
+              echo "chip.json is unreadable, restoring chip.json.last-good" >&2
+              cp "$f.last-good" "$f"
+            fi
+          '')
+        ];
+
         # Matter's operational port, for the devices on the LAN (IPv4 and IPv6).
         networking.firewall.allowedUDPPorts = [ 5540 ];
 
