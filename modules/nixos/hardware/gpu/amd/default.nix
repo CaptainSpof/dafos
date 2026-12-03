@@ -28,7 +28,7 @@ in
 
     environment.systemPackages = with pkgs; [
       amdgpu_top
-      nvtopPackages.amd
+      nvtop
       lact
       ddcutil # control external monitors (brightness, etc.) over DDC/CI
     ];
