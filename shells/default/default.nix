@@ -36,6 +36,13 @@ mkShell {
 
   shellHook = ''
     ${pre-commit.shellHook}
+    # Linked worktrees share this hook but only get a generated config once a
+    # shell runs there: skip on a missing config instead of blocking commits.
+    # Also installs the hook when the line above saw no config change.
+    if common=$(git rev-parse --git-common-dir 2>/dev/null) &&
+      ! grep -qs skip-on-missing-config "$common/hooks/pre-commit"; then
+      prek install --allow-missing-config -c .pre-commit-config.yaml -t pre-commit
+    fi
     echo 🔨 Welcome to ${namespace}
 
 

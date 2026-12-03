@@ -73,8 +73,9 @@ is fine; `git push` (any branch, any remote) waits until the user says to push
 those commits. An earlier "push" does not cover later commits.
 
 `direnv`/`use flake` is set up, so `nix develop` auto-activates here. Pre-commit
-hooks (git-hooks.nix) run treefmt (non-blocking), clang-tidy, luacheck and a
-sops-encryption check inside that shell.
+hooks (git-hooks.nix) run treefmt, clang-tidy, luacheck, a sops-encryption check
+and `.claude/bin/check-agent-links`; a file treefmt rewrites aborts the commit
+(`git add` it, commit again). A worktree where that shell never ran skips them.
 
 ## Scoped guidance
 
