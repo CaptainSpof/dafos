@@ -88,6 +88,8 @@ let
   verandaLights = import ./veranda_lights.nix { };
   # Entry light on at door opening, whatever HA believes the light state is.
   entryDoorLight = import ./entry_door_light.nix { };
+  # Server cabinet light follows its door.
+  serverCabinetLight = import ./server_cabinet_light.nix { };
   # Veranda lights off once nobody is around, unless daftv is on.
 
   # Zigbee/Matter devices that dropped off, with a phone alert.
@@ -548,6 +550,7 @@ in
             ++ bedroomLights.automations
             ++ verandaLights.automations
             ++ entryDoorLight.automations
+            ++ serverCabinetLight.automations
             ++ deskCube.automations
             ++ bilresa.automations
             ++ rodret.automations
