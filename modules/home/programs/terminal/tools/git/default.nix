@@ -34,10 +34,14 @@ in
           inherit (cfg) signByDefault;
         };
 
-        hooks.pre-commit = ./pre-commit-nocommit.sh;
-
         settings = {
           inherit (cfg) user;
+          # A config-based hook, not core.hooksPath: that one hides each repo's
+          # own .git/hooks and makes pre-commit/prek refuse to install.
+          hook.nocommit = {
+            event = "pre-commit";
+            command = "${./pre-commit-nocommit.sh}";
+          };
           init = {
             defaultBranch = "main";
           };
