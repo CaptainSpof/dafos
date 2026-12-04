@@ -105,6 +105,13 @@ list, aliases (`SF` → `Science-fiction`, `fr` → `Français`), and names to d
   the series name are cleaned by the LLM, which may only reuse words of the
   title, subtitle and series. Title, subtitle and series are then locked. Delete
   the book's id from the state file to check it again.
+- Theme tags, once per fiction book (`themes-checked.json`): the GPU model picks
+  up to 4 from `themes` (creatures, magic systems, worlds, settings, sub-genres;
+  `themeHints` define the ambiguous ones), then confirms each one with a closed
+  question. Themes in `themeGenres` need that genre on the book. Tags are only
+  ever added. With dafbox off the pass waits: the CPU model guesses themes
+  badly. A new theme only reaches existing books after their ids are removed
+  from the state file.
 - A book with locked, empty genres is left alone: no genre is a choice
   (contemporary literary fiction).
 - No LLM reachable: the book waits for the next run. A book the LLM leaves

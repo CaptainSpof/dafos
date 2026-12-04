@@ -38,7 +38,12 @@ def key(name):
 class Rules:
     def __init__(self, raw):
         self.genres = raw["genres"]
-        self.tags = raw["tags"]
+        # Themes are tags too; only the theme pass hands them out on its own.
+        self.themes = raw["themes"]
+        self.theme_hints = raw.get("themeHints", {})
+        # A theme listed here needs one of these genres on the book: "Fantasy urbaine" on a thriller is a model slip.
+        self.theme_genres = raw.get("themeGenres", {})
+        self.tags = raw["tags"] + self.themes
         self.max_genres = raw["maxGenres"]
         self.alias = {}
         for canonical in self.genres:
@@ -356,6 +361,77 @@ def fix_series(api, endpoints, summary, author_series, series_names, dry_run):
     return True, [f"{title} : {n}" for n in notes]
 
 
+def tag_themes(api, endpoints, rules, summary, dry_run):
+    """Adds descriptive theme tags to one book, never removes any. False means retry next run."""
+    book = api.call("GET", f"/books/{summary['id']}")
+    if {"Essai & récit", "Informatique"} & set(book.get("genres") or []):
+        return True  # themes describe fiction
+    tags = list(book.get("tags") or [])
+    hints = "\n".join(f"- {t} : {h}" for t, h in rules.theme_hints.items())
+    series = ", ".join(
+        f"{m['seriesName']} #{m.get('seriesIndex') or '?'}"
+        for m in book.get("seriesMemberships") or []
+    )
+    answer = llm_json(
+        endpoints,
+        "Tu ajoutes des tags descriptifs à un livre d'une bibliothèque personnelle, pour retrouver les livres "
+        "par thème : créatures (vampires, dragons…), système de magie, univers, cadre, sous-genre.\n"
+        f"Tags thématiques autorisés : {json.dumps(rules.themes, ensure_ascii=False)}\n"
+        f"Précisions sur certains tags :\n{hints}\n"
+        "Choisis au plus 4 tags, seulement ceux qui sont centraux et certains pour ce livre ou sa série, "
+        "d'après ce que tu sais de l'œuvre et le résumé. Aucun tag vaut mieux qu'un tag douteux. "
+        "Pour chaque tag, cite en quelques mots ce qui le justifie dans l'œuvre.\n"
+        'Réponds uniquement en JSON : {"tags": [{"tag": "...", "preuve": "..."}]}, avec des noms copiés exactement depuis la liste.\n\n'
+        f"Titre : {book['title']}\n"
+        f"Auteurs : {', '.join(a['name'] for a in book.get('authors') or [])}\n"
+        f"Série : {series or 'aucune'}\n"
+        f"Genres : {', '.join(book.get('genres') or []) or 'aucun'}\n"
+        f"Tags actuels : {', '.join(tags) or 'aucun'}\n"
+        f"Résumé : {strip_html(book.get('description'))[:1500] or 'aucun'}\n",
+    )
+    if answer is None:
+        return False
+    picked = [
+        t.get("tag") if isinstance(t, dict) else t for t in answer.get("tags") or []
+    ]
+    genres = set(book.get("genres") or [])
+    added = [
+        t
+        for t in picked
+        if t in rules.themes
+        and t not in tags
+        and (t not in rules.theme_genres or genres & set(rules.theme_genres[t]))
+    ][:4]
+    # A second, closed question per tag: the 12B model invents themes in the open list
+    # (robots in Hunger Games) but rarely confirms them when asked one at a time.
+    verified = []
+    for t in added:
+        check = llm_json(
+            endpoints,
+            f"Dans « {book['title']} » de {', '.join(a['name'] for a in book.get('authors') or [])}"
+            f"{f' (série {series})' if series else ''}, est-il vrai que ce tag décrit un élément central de l'œuvre : "
+            f"« {t} »{f' ({rules.theme_hints[t]})' if t in rules.theme_hints else ''} ? "
+            'Réponds uniquement en JSON : {"vrai": true ou false}',
+        )
+        if check is None:
+            return False
+        if check.get("vrai") is True:
+            verified.append(t)
+    added = verified
+    if added:
+        print(f"#{book['id']} {book['title']}: + {added}")
+        if not dry_run:
+            api.call(
+                "PATCH",
+                f"/books/{book['id']}/metadata-and-locks?syncFileWrite=true",
+                {
+                    "metadata": {"tags": sorted(tags + added)},
+                    "lockedFields": book.get("lockedFields") or [],
+                },
+            )
+    return True
+
+
 def main():
     rules = Rules(json.loads(Path(os.environ["RULES_FILE"]).read_text()))
     if "--self-test" in sys.argv:
@@ -411,6 +487,25 @@ def main():
     if not dry_run:
         os.makedirs(state_dir, exist_ok=True)
         checked_file.write_text(json.dumps(sorted(checked)))
+
+    # Theme tags, once per book. GPU model only: the CPU fallback guesses themes badly, and a
+    # wrong theme would stick since the book is never looked at again.
+    themes_file = Path(state_dir, "themes-checked.json")
+    try:
+        themed = set(json.loads(themes_file.read_text()))
+    except (OSError, ValueError):
+        themed = set()
+    todo = [b for b in books if str(b["id"]) not in themed]
+    print(f"{len(todo)} book(s) to tag with themes")
+    for summary in todo:
+        if not tag_themes(api, endpoints[:1], rules, summary, dry_run):
+            break  # model unreachable: the rest waits for the next run
+        themed.add(str(summary["id"]))
+        if (
+            not dry_run
+        ):  # saved as it goes: the first pass over the library takes a while
+            os.makedirs(state_dir, exist_ok=True)
+            themes_file.write_text(json.dumps(sorted(themed)))
 
     # Genres and tags emptied by the rewrites (or by hand) are dropped, the allowed ones kept.
     for kind, keep in (("genre", rules.genres), ("tag", rules.tags)):
@@ -476,6 +571,11 @@ def self_test(rules):
         "L'Héritage", "L'Héritage"
     ) and not needs_title_cleanup("Brisingr", "L'Héritage")
     assert words("L'Héritage") <= words("Héritage Tome 4 L'Héritage")
+    assert rules.map_names(["Vampires", "Epic Fantasy"])[1] == [
+        "Fantasy épique",
+        "Vampires",
+    ]
+    assert not set(rules.themes) & set(rules.genres)
     print("self-test ok")
 
 
