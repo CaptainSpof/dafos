@@ -174,7 +174,6 @@
               http-connections = 50;
               warn-dirty = false;
               log-lines = 50;
-              commit-lock-file-summary = "chore(flake.lock): bump";
               sandbox = "relaxed";
               auto-optimise-store = true;
               trusted-users = trusted;

@@ -124,3 +124,6 @@ nix flake update <input>
 
 Bump one input at a time when something breaks; build every host afterwards,
 since inputs are shared. `.bak` lock files are gitignored.
+
+Once the bump is good, `scripts/commit-lock.py` commits `flake.lock` alone with
+every input changed since `HEAD` in the body (`-n` previews the message).

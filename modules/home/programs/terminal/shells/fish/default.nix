@@ -175,7 +175,7 @@ in
           n = "nix";
           ns = "nix search --no-update-lock-file nixpkgs";
           nf = "nix flake";
-          nfu = "nix flake update --commit-lock-file";
+          nfu = "nix flake update";
           nepl = "nix repl '<nixpkgs>'";
           nr = ''nixos-rebuild --sudo --flake "$(pwd)#$(hostname)"'';
           nR = "nix run nixpkgs#";
