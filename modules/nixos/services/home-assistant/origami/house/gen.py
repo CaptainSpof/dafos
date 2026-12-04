@@ -269,8 +269,14 @@ def draw():
     X, Y = P(*L(35.5, 34.2, -6))
     LITS.setdefault("landing", []).append(("lamp", f"{X:.2f}", f"{Y:.2f}"))
     glow(L(35.5, 6, -10), 9, "landing")
-    for k, h in enumerate((3, 6, 9)):
-        lbox(28, 43, -9 + 3 * k, 0, 0, h, "#e8e2d6", "#cfc8ba", "#ddd6c9")
+    # four stone steps, one tread each, drawn from the door outwards so a
+    # lower step is never painted over by the one behind it
+    n, run = 4, 3.2
+    for k in range(n):
+        h = PL * (n - k) / n
+        d1, d2 = -run * (k + 1), -run * k
+        lbox(29, 42, d1, d2, 0, h, "#ece6da", "#c9c1b2", "#d8d0c1")
+        line(L(29, h, d1), L(42, h, d1), "#b8ae9c", 0.35)  # nosing
 
     # ivy by the door, wisteria on the right, the bare tree on the left
     for du, dz, dd, r in (
