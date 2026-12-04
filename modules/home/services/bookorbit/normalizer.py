@@ -11,7 +11,9 @@ OLLAMA_ENDPOINTS ("url|model,url|model", tried in order), ALERT_WEBHOOK
 (optional), STATE_DIR. Flags: --dry-run, --self-test.
 """
 
+import hashlib
 import html
+import io
 import json
 import os
 import re
@@ -19,6 +21,7 @@ import sys
 import unicodedata
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 LOCKS = ("genres", "tags")
@@ -43,6 +46,13 @@ class Rules:
         self.theme_hints = raw.get("themeHints", {})
         # A theme listed here needs one of these genres on the book: "Fantasy urbaine" on a thriller is a model slip.
         self.theme_genres = raw.get("themeGenres", {})
+        # Changing any of these re-runs the theme pass over the whole library.
+        self.themes_version = hashlib.sha256(
+            json.dumps(
+                [self.themes, self.theme_hints, self.theme_genres], sort_keys=True
+            ).encode()
+        ).hexdigest()[:12]
+        self.chars_per_page = raw.get("charsPerPage", 1750)
         self.tags = raw["tags"] + self.themes
         self.max_genres = raw["maxGenres"]
         self.alias = {}
@@ -107,6 +117,14 @@ class Api:
         with urllib.request.urlopen(req, timeout=120) as r:
             text = r.read().decode()
             return json.loads(text) if text else None
+
+    def download(self, file_id):
+        req = urllib.request.Request(
+            f"{self.base}/books/files/{file_id}/download",
+            headers={"X-Api-Key": self.api_key},
+        )
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return r.read()
 
     def all_books(self):
         page = 0
@@ -361,13 +379,53 @@ def fix_series(api, endpoints, summary, author_series, series_names, dry_run):
     return True, [f"{title} : {n}" for n in notes]
 
 
+def provider_genres(api, book_id):
+    """Readers' genres and shelves from Hardcover and Goodreads ("Vampires", "Magic"…), or []."""
+    names = []
+    try:
+        ids = (
+            api.call("POST", f"/books/{book_id}/refresh-metadata?preview=true").get(
+                "metadata"
+            )
+            or {}
+        )
+        for provider, field in (
+            ("hardcover", "hardcoverId"),
+            ("goodreads", "goodreadsId"),
+        ):
+            if ids.get(field):
+                found = (
+                    api.call(
+                        "GET",
+                        f"/metadata-fetch/lookup?provider={provider}&id={ids[field]}",
+                    )
+                    or {}
+                )
+                names += [g for g in found.get("genres") or [] if g not in names]
+    except (urllib.error.URLError, OSError, ValueError, AttributeError) as e:
+        print(f"  provider genres failed: {e}")
+    return names
+
+
 def tag_themes(api, endpoints, rules, summary, dry_run):
     """Adds descriptive theme tags to one book, never removes any. False means retry next run."""
     book = api.call("GET", f"/books/{summary['id']}")
     if {"Essai & récit", "Informatique"} & set(book.get("genres") or []):
         return True  # themes describe fiction
     tags = list(book.get("tags") or [])
+    genres = set(book.get("genres") or [])
     hints = "\n".join(f"- {t} : {h}" for t, h in rules.theme_hints.items())
+    readers = provider_genres(api, book["id"])
+
+    def allowed(t):
+        return (
+            t in rules.themes
+            and t not in tags
+            and (t not in rules.theme_genres or genres & set(rules.theme_genres[t]))
+        )
+
+    # A readers' genre the alias table maps to a theme ("Vampires", "Epic Fantasy") is taken as is.
+    trusted = [t for t in rules.map_names(readers)[1] if allowed(t)]
     series = ", ".join(
         f"{m['seriesName']} #{m.get('seriesIndex') or '?'}"
         for m in book.get("seriesMemberships") or []
@@ -387,6 +445,7 @@ def tag_themes(api, endpoints, rules, summary, dry_run):
         f"Série : {series or 'aucune'}\n"
         f"Genres : {', '.join(book.get('genres') or []) or 'aucun'}\n"
         f"Tags actuels : {', '.join(tags) or 'aucun'}\n"
+        f"Genres et étagères des lecteurs (Hardcover, Goodreads) : {', '.join(readers) or 'aucun'}\n"
         f"Résumé : {strip_html(book.get('description'))[:1500] or 'aucun'}\n",
     )
     if answer is None:
@@ -394,14 +453,7 @@ def tag_themes(api, endpoints, rules, summary, dry_run):
     picked = [
         t.get("tag") if isinstance(t, dict) else t for t in answer.get("tags") or []
     ]
-    genres = set(book.get("genres") or [])
-    added = [
-        t
-        for t in picked
-        if t in rules.themes
-        and t not in tags
-        and (t not in rules.theme_genres or genres & set(rules.theme_genres[t]))
-    ][:4]
+    added = [t for t in picked if allowed(t) and t not in trusted][:4]
     # A second, closed question per tag: the 12B model invents themes in the open list
     # (robots in Hunger Games) but rarely confirms them when asked one at a time.
     verified = []
@@ -417,7 +469,7 @@ def tag_themes(api, endpoints, rules, summary, dry_run):
             return False
         if check.get("vrai") is True:
             verified.append(t)
-    added = verified
+    added = (trusted + verified)[:6]
     if added:
         print(f"#{book['id']} {book['title']}: + {added}")
         if not dry_run:
@@ -430,6 +482,39 @@ def tag_themes(api, endpoints, rules, summary, dry_run):
                 },
             )
     return True
+
+
+def count_pages(api, rules, summary):
+    """Page count from the file itself: epub text at the library's calibrated characters per
+    page, a comic's image count. None when there is no such file or it cannot be read."""
+    files = {f.get("format"): f for f in summary.get("files") or []}
+    try:
+        epub = files.get("epub") or files.get("kepub")
+        if epub:
+            n = 0
+            with zipfile.ZipFile(io.BytesIO(api.download(epub["id"]))) as z:
+                for name in z.namelist():
+                    if re.search(r"\.x?html?$", name, re.IGNORECASE):
+                        text = re.sub(
+                            r"(?is)<(script|style|head)\b.*?</\1>",
+                            " ",
+                            z.read(name).decode("utf-8", "ignore"),
+                        )
+                        n += len(strip_html(text))
+            return max(1, round(n / rules.chars_per_page)) if n else None
+        if "cbz" in files:
+            with zipfile.ZipFile(io.BytesIO(api.download(files["cbz"]["id"]))) as z:
+                return (
+                    sum(
+                        1
+                        for n in z.namelist()
+                        if re.search(r"\.(jpe?g|png|webp|gif)$", n, re.IGNORECASE)
+                    )
+                    or None
+                )
+    except (urllib.error.URLError, OSError, zipfile.BadZipFile) as e:
+        print(f"  #{summary['id']} page count failed: {e}")
+    return None
 
 
 def main():
@@ -492,9 +577,12 @@ def main():
     # wrong theme would stick since the book is never looked at again.
     themes_file = Path(state_dir, "themes-checked.json")
     try:
-        themed = set(json.loads(themes_file.read_text()))
-    except (OSError, ValueError):
-        themed = set()
+        state = json.loads(themes_file.read_text())
+        themed = (
+            set(state["ids"]) if state.get("version") == rules.themes_version else set()
+        )
+    except (OSError, ValueError, AttributeError, KeyError):
+        themed = set()  # also the pre-version list format: those books are tagged again
     todo = [b for b in books if str(b["id"]) not in themed]
     print(f"{len(todo)} book(s) to tag with themes")
     failures = 0
@@ -511,7 +599,29 @@ def main():
             not dry_run
         ):  # saved as it goes: the first pass over the library takes a while
             os.makedirs(state_dir, exist_ok=True)
-            themes_file.write_text(json.dumps(sorted(themed)))
+            themes_file.write_text(
+                json.dumps({"version": rules.themes_version, "ids": sorted(themed)})
+            )
+
+    # Page counts the books lack, worked out from their own file. A book whose file gives
+    # nothing is tried again each run; the download is cheap next to the LLM passes.
+    missing = [
+        b for b in books if not b.get("pageCount") and b.get("status") == "present"
+    ]
+    print(f"{len(missing)} book(s) without a page count")
+    for summary in missing:
+        pages = count_pages(api, rules, summary)
+        if pages:
+            print(f"#{summary['id']} {summary['title']}: {pages} pages")
+            if not dry_run:
+                api.call(
+                    "PATCH",
+                    f"/books/{summary['id']}/metadata-and-locks",
+                    {
+                        "metadata": {"pageCount": pages},
+                        "lockedFields": summary.get("lockedFields") or [],
+                    },
+                )
 
     # Genres and tags emptied by the rewrites (or by hand) are dropped, the allowed ones kept.
     for kind, keep in (("genre", rules.genres), ("tag", rules.tags)):
@@ -582,6 +692,8 @@ def self_test(rules):
         "Vampires",
     ]
     assert not set(rules.themes) & set(rules.genres)
+    assert "Vampires" in rules.map_names(["Vampires", "Paranormal"])[1]
+    assert len(rules.themes_version) == 12
     print("self-test ok")
 
 

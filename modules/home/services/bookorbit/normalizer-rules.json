@@ -202,7 +202,7 @@
 		"tag:Enquête": ["detective", "investigation"],
 		"tag:Tueur en série": ["serial killer"],
 		"tag:Espionnage": ["espionage", "spy"],
-		"tag:Contes revisités": ["fairy tale retelling", "retellings"]
+		"tag:Contes revisités": ["fairy tale retelling"]
 	},
 	"drop": [
 		"fiction",
@@ -325,5 +325,6 @@
 		"Exploration spatiale": ["Science-fiction"],
 		"Premier contact": ["Science-fiction"],
 		"Robots": ["Science-fiction"]
-	}
+	},
+	"charsPerPage": 1750
 }

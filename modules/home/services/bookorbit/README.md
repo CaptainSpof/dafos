@@ -112,6 +112,15 @@ list, aliases (`SF` → `Science-fiction`, `fr` → `Français`), and names to d
   ever added. With dafbox off the pass waits: the CPU model guesses themes
   badly. A new theme only reaches existing books after their ids are removed
   from the state file.
+- The theme pass also reads the readers' genres and shelves Hardcover and
+  Goodreads give for the book (`/metadata-fetch/lookup`; BookOrbit's genre
+  `maxCount` is unset so all of them come back). One the alias table maps to a
+  theme is taken as is; the rest are hints for the model. Editing `themes`,
+  `themeHints` or `themeGenres` re-runs the pass over the whole library (the
+  state file stores a hash of them). The first pass takes ~20 s a book.
+- Page counts the books lack are computed from their own file: epub/kepub text
+  at `charsPerPage` (1750, the median over 18 books with a known count, ±20 %
+  between editions), a cbz's image count. Existing counts are kept.
 - A book with locked, empty genres is left alone: no genre is a choice
   (contemporary literary fiction).
 - No LLM reachable: the book waits for the next run. A book the LLM leaves
