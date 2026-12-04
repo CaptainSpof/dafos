@@ -60,7 +60,7 @@ file alone never tells what a host enables: see
 ```bash
 nix fmt path/to/changed.nix                        # treefmt; changed paths only, never the repo
 sudo nixos-rebuild switch --flake .#<host>         # local
-deploy -s .#<host> --interactive-sudo true         # remote (deploy-rs CLI; -s: checks.pre-commit-hooks is broken)
+deploy .#<host> --interactive-sudo true            # remote (deploy-rs CLI)
 ```
 
 **Switching and deploying are daf's to run.** Agents have no sudo on the fleet:
@@ -73,9 +73,10 @@ is fine; `git push` (any branch, any remote) waits until the user says to push
 those commits. An earlier "push" does not cover later commits.
 
 `direnv`/`use flake` is set up, so `nix develop` auto-activates here. Pre-commit
-hooks (git-hooks.nix) run treefmt, clang-tidy, luacheck, a sops-encryption check
-and `.claude/bin/check-agent-links`; a file treefmt rewrites aborts the commit
+hooks (git-hooks.nix) run treefmt, luacheck, a sops-encryption check and
+`.claude/bin/check-agent-links`; a file treefmt rewrites aborts the commit
 (`git add` it, commit again). A worktree where that shell never ran skips them.
+The flake check runs all hooks but treefmt.
 
 ## Scoped guidance
 

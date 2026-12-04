@@ -89,7 +89,7 @@ build and the closure check, and hand daf the exact command for the host,
 
 ```bash
 sudo nixos-rebuild switch --flake .#<host>          # local
-deploy -s .#<host> --interactive-sudo true          # remote, deploy-rs CLI; -s skips `nix flake check`, whose pre-commit check fails repo-wide
+deploy .#<host> --interactive-sudo true             # remote, deploy-rs CLI; runs `nix flake check` first
 ```
 
 `lib/deploy` switches to `doas -u` instead of sudo on hosts where
