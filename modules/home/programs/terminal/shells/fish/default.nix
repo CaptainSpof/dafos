@@ -176,6 +176,7 @@ in
           ns = "nix search --no-update-lock-file nixpkgs";
           nf = "nix flake";
           nfu = "nix flake update";
+          nfuc = "~/.config/dafos/scripts/commit-lock.py";
           nepl = "nix repl '<nixpkgs>'";
           nr = ''nixos-rebuild --sudo --flake "$(pwd)#$(hostname)"'';
           nR = "nix run nixpkgs#";
