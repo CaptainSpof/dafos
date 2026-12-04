@@ -321,12 +321,12 @@ def night(svg):
             f"#{int(r * 0.34 + 10):02x}{int(g * 0.37 + 12):02x}{int(b * 0.45 + 24):02x}"
         )
 
-    # at night the lawn is only a faint shadow, as on the stock house
-    return re.sub(
-        r"#([0-9a-f]{6})",
-        f,
-        svg.replace(f'fill="{LAWN}"', 'fill="#000000" fill-opacity=".25"'),
-    )
+    return re.sub(r"#([0-9a-f]{6})", f, shadow_lawn(svg))
+
+
+def shadow_lawn(svg):
+    # on a dark card the lawn is only a faint shadow, as on the stock house
+    return svg.replace(f'fill="{LAWN}"', 'fill="#000000" fill-opacity=".25"')
 
 
 def overlay(room):
@@ -352,6 +352,7 @@ def overlay(room):
 d = os.path.dirname(os.path.abspath(__file__))
 files = {
     "house.svg": HEAD + day + "</svg>",
+    "house-dark.svg": HEAD + shadow_lawn(day) + "</svg>",  # the card's image_dark
     "house-night.svg": HEAD + night(day) + "</svg>",
 }
 # snow: the roof and dormers again, every snow-covered face white, so the
