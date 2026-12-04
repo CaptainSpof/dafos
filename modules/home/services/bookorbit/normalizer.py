@@ -160,7 +160,7 @@ def llm_json(endpoints, prompt):
             "format": "json",
             "stream": False,
             "think": False,
-            "options": {"temperature": 0, "num_predict": 400},
+            "options": {"temperature": 0, "num_predict": 1500},
         }
         req = urllib.request.Request(
             url.rstrip("/") + "/api/chat",
@@ -497,9 +497,15 @@ def main():
         themed = set()
     todo = [b for b in books if str(b["id"]) not in themed]
     print(f"{len(todo)} book(s) to tag with themes")
+    failures = 0
     for summary in todo:
         if not tag_themes(api, endpoints[:1], rules, summary, dry_run):
-            break  # model unreachable: the rest waits for the next run
+            # One bad answer skips the book (retried next run); three in a row means the model is down.
+            failures += 1
+            if failures == 3:
+                break
+            continue
+        failures = 0
         themed.add(str(summary["id"]))
         if (
             not dry_run
