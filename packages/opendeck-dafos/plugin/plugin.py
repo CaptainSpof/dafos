@@ -14,6 +14,8 @@ One action, me.daf.dafos.hakey. Its settings (written by
   clock    true: the key shows dafbox's local time and date instead
   timers   kitchen timer suffixes (["", "_2", "_3"]): while one runs or is
            paused (and none has finished) the key shows its live countdown
+  eta      timestamp entity (3D printer ETA): while it lies in the future the
+           key counts down to it, otherwise `images`/`rules` apply
   A conditional service that ran replaces the key's profile switch: the
   notification key stops a finished timer instead of opening its page.
 
@@ -24,12 +26,12 @@ and polls the REST API: a handful of keys, a few seconds of latency is fine.
 
 import asyncio
 import base64
-import time
-from datetime import datetime
 import json
 import os
 import sys
+import time
 import urllib.request
+from datetime import datetime
 
 import websockets
 
@@ -74,7 +76,20 @@ def services(settings):
 
 
 DAYS = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"]
-MONTHS = ["JANV", "FÉVR", "MARS", "AVR", "MAI", "JUIN", "JUIL", "AOÛT", "SEPT", "OCT", "NOV", "DÉC"]
+MONTHS = [
+    "JANV",
+    "FÉVR",
+    "MARS",
+    "AVR",
+    "MAI",
+    "JUIN",
+    "JUIL",
+    "AOÛT",
+    "SEPT",
+    "OCT",
+    "NOV",
+    "DÉC",
+]
 
 
 def clock_svg(t=None):
@@ -89,10 +104,14 @@ def clock_svg(t=None):
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
-def timer_svg(seconds, paused):
+def timer_svg(seconds, paused, label="MINUTEUR"):
     s = max(0, int(seconds))
-    text = f"{s // 3600}:{s // 60 % 60:02d}" if s >= 3600 else f"{s // 60:02d}:{s % 60:02d}"
-    tile, label = ("#5a524b", "PAUSE") if paused else ("#d98a12", "MINUTEUR")
+    text = (
+        f"{s // 3600}:{s // 60 % 60:02d}"
+        if s >= 3600
+        else f"{s // 60:02d}:{s % 60:02d}"
+    )
+    tile, label = ("#5a524b", "PAUSE") if paused else ("#d98a12", label)
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">
 <rect width="144" height="144" rx="16" fill="#1a1410"/>
 <rect x="5" y="5" width="134" height="134" rx="13" fill="{tile}"/>
@@ -140,10 +159,13 @@ class Plugin:
         for k in self.keys.values():
             st = k["settings"]
             out.add(st.get("entity"))
+            out.add(st.get("eta"))
             out.update(r[0] for r in st.get("rules", []))
             out.update(svc["when"][0] for svc in services(st) if svc.get("when"))
             for sfx in st.get("timers", []):
-                out.update(f"sensor.minuteur_{n}{sfx}" for n in ("etat", "fin", "restant"))
+                out.update(
+                    f"sensor.minuteur_{n}{sfx}" for n in ("etat", "fin", "restant")
+                )
         return out - {None, ""}
 
     def countdown(self, timers):
@@ -156,12 +178,16 @@ class Plugin:
                 return None
             if state == "running":
                 try:
-                    end = datetime.fromisoformat(self.states[f"sensor.minuteur_fin{sfx}"])
+                    end = datetime.fromisoformat(
+                        self.states[f"sensor.minuteur_fin{sfx}"]
+                    )
                     left.append((end.timestamp() - time.time(), False))
                 except (KeyError, ValueError):
                     pass
             elif state == "paused":
-                left.append((float(self.states.get(f"sensor.minuteur_restant{sfx}") or 0), True))
+                left.append(
+                    (float(self.states.get(f"sensor.minuteur_restant{sfx}") or 0), True)
+                )
         return min(left, default=None)
 
     def image_for(self, settings):
@@ -170,6 +196,15 @@ class Plugin:
         timer = self.countdown(settings.get("timers", []))
         if timer:
             return timer_svg(*timer)
+        try:
+            left = (
+                datetime.fromisoformat(self.states[settings["eta"]]).timestamp()
+                - time.time()
+            )
+            if left > 0:
+                return timer_svg(left, False, "IMPRESSION")
+        except (KeyError, ValueError):  # no eta setting, or "unknown" when idle
+            pass
         for entity, state, image in settings.get("rules", []):
             if self.states.get(entity) == state:
                 return image

@@ -340,6 +340,8 @@ in
           # Events, snapshots and sensors from Frigate (modules/home/services/
           # frigate). Config flow, URL http://127.0.0.1:5000.
           frigate
+          # Snapmaker U1 (Klipper/Moonraker, 192.168.0.144). Config flow, port 80.
+          moonraker
           samsungtv-smart
           smartir
           spook
