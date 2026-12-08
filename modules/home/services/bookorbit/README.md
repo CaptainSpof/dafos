@@ -145,7 +145,15 @@ it.
   libraries — metadata write-back, kepubify conversions, file renaming — so
   sharing one tree has them undoing each other's work. The two copies drift.
   Audiobooks are shared (`/mnt/data/Audio/Audiobooks`), since nothing here
-  writes to them.
+  writes to them: the "Livres audio" library (id 3, created 2026-12-09 on
+  `/audiobooks`) has file write and file rename **off** so grimmory's view stays
+  valid. It is `book_per_folder`, so a folder of chapter mp3s is one book. It is
+  backed up through dafoltop's `backup.extraPaths`.
+- The upload / Book Dock size limit is the admin setting `max_upload_size_mb`
+  (Settings → Admin, or `PATCH /api/v1/app-settings/max_upload_size_mb`), stored
+  in the database. Older installs were seeded at 500; it was raised to 4096 on
+  2026-12-09, the app's hard maximum. Uploads go in 16 MB chunks, so Traefik
+  sees no large body or long request.
 - Both libraries are `book_per_folder`: all files in one folder form a single
   book, whatever their names (the upstream docs claim otherwise; the scanner
   does not). The mode cannot be changed after creation. The Grimmory copy had
