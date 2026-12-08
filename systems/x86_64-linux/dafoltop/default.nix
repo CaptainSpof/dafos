@@ -186,6 +186,9 @@ in
           "/mnt/calibre"
           "/mnt/grimmory"
           "/mnt/bookorbit"
+          # BookOrbit's audiobook library (shared with grimmory); unlike the rest
+          # of /mnt/data it is not re-downloadable media.
+          "/mnt/data/Audio/Audiobooks"
         ];
       };
       # Serves dafpi's restic repository (append-only) on the backup disk.
