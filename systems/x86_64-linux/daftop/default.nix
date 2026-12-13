@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  inputs,
   namespace,
   ...
 }:
@@ -9,7 +10,16 @@ let
   inherit (lib.${namespace}) enabled;
 in
 {
-  imports = [ ./hardware.nix ];
+  imports = [
+    ./hardware.nix
+    inputs.punktfunk.nixosModules.default
+  ];
+
+  # Streams games from the punktfunk host on dafbox; mDNS finds it on the LAN.
+  services.punktfunk.client = {
+    enable = true;
+    openFirewall = true;
+  };
 
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
