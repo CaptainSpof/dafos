@@ -45,6 +45,12 @@ in
   # vsock transport for Claude Desktop's Cowork VM (claude-desktop-fhs)
   boot.kernelModules = [ "vhost_vsock" ];
 
+  # systemd-oomd ran with no cgroup to watch: on 2026-12-14 a modded Rogue
+  # Trader filled the 30G of RAM, the box thrashed for minutes (input 44s
+  # behind) and needed a hard reset with no OOM kill. Watching the user slices
+  # lets oomd kill the app unit under sustained pressure instead.
+  systemd.oomd.enableUserSlices = true;
+
   # Both off, not merely relaxed. blocky serves plain DNS on :53 with no
   # listener on 853, and dafoltop's firewall DROPS 853 rather than rejecting
   # it — measured at 6s to time out versus 5ms for a refused port. So
