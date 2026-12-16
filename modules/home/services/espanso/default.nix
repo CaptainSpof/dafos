@@ -170,5 +170,14 @@ in
       };
       Install.WantedBy = lib.mkForce [ "graphical-session.target" ];
     };
+
+    # Pulled in by the kanata module's udev rule when a keyboard espanso reads reappears.
+    systemd.user.services.espanso-replug = {
+      Unit.Description = "Restart espanso so it opens a reconnected keyboard";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.systemd}/bin/systemctl --user try-restart espanso.service";
+      };
+    };
   };
 }

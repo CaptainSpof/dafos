@@ -11,6 +11,7 @@ let
     concatStringsSep
     length
     mkIf
+    remove
     optionalString
     pipe
     types
@@ -71,6 +72,16 @@ in
     # GTK 3 reads this file in addition to its own table, so nothing else changes.
     dafos.home.configFile."gtk-3.0/Compose".text = ''
       <dead_circumflex> <period> : "·" periodcentered
+    '';
+
+    # espanso's EVDEV backend opens keyboards only at start (no hotplug): a
+    # reconnected Glove80 (excluded here, so read directly) or a restarted
+    # kanata goes unseen until espanso restarts. Never match espanso's own
+    # virtual device, which would restart it in a loop.
+    services.udev.extraRules = ''
+      ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="${
+        concatStringsSep "|" ([ "kanata" ] ++ remove "Espanso virtual device" cfg.excludedDevices)
+      }", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="espanso-replug.service"
     '';
 
     services.kanata = {
