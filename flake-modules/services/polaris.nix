@@ -44,7 +44,14 @@ in
                 priority = 6;
               };
             });
-        packageGamescope = pkgs.callPackage "${src}/nix/packages/gamescope-polaris" { };
+        packageGamescope =
+          (pkgs.callPackage "${src}/nix/packages/gamescope-polaris" { }).overrideAttrs
+            (old: {
+              # Its gamescope master wants wlroots 0.19; nixpkgs' gamescope (the
+              # base it overrides) moved to wlroots_0_20 in 2026-12, so meson
+              # fell back to the vendored subproject and its missing deps.
+              buildInputs = old.buildInputs ++ [ pkgs.wlroots_0_19 ];
+            });
         packagePortal = pkgs.callPackage "${src}/nix/packages/xdg-desktop-portal-gamescope" { };
       };
 
