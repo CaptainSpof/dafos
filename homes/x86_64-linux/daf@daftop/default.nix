@@ -252,6 +252,8 @@ in
 
       graphical = {
         apps.handy = enabled;
+        apps.orca-slicer = enabled;
+        apps.solidcraft = enabled;
         browsers = {
           firefox = {
             enable = true;

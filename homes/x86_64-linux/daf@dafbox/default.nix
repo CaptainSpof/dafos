@@ -184,6 +184,7 @@ in
       graphical = {
         apps.handy = enabled;
         apps.orca-slicer = enabled;
+        apps.solidcraft = enabled;
         apps.snapmaker-orca = enabled;
         browsers = {
           firefox = {
