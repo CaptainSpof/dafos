@@ -40,6 +40,11 @@ in
   # biri replaces niri for the whole session (home side in daf@dafbox).
   programs.niri.package = mkForce inputs.biri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
 
+  # Filament inventory for the OrcaSlicer "Spooler" extension, which runs on
+  # this box. Defaults are what we want: 127.0.0.1:7912, firewall closed,
+  # SQLite in /var/lib/spoolman.
+  services.spoolman.enable = true;
+
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
   # vsock transport for Claude Desktop's Cowork VM (claude-desktop-fhs)
