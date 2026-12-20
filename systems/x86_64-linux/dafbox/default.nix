@@ -51,6 +51,16 @@ in
   # lets oomd kill the app unit under sustained pressure instead.
   systemd.oomd.enableUserSlices = true;
 
+  # 2026-12-20: black screen in Rogue Trader, journal cut dead with no GPU, OOM
+  # or lockup message. Panic on a hard lockup so the trace reaches efi_pstore
+  # (archived to /var/lib/systemd/pstore at boot), then reboot. SysRq 248 =
+  # dumps, sync, remount-ro, signals and reboot, to save the logs by hand.
+  boot.kernel.sysctl = {
+    "kernel.hardlockup_panic" = 1;
+    "kernel.panic" = 30;
+    "kernel.sysrq" = 248;
+  };
+
   # Both off, not merely relaxed. blocky serves plain DNS on :53 with no
   # listener on 853, and dafoltop's firewall DROPS 853 rather than rejecting
   # it — measured at 6s to time out versus 5ms for a refused port. So
