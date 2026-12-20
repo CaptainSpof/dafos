@@ -3,7 +3,6 @@
   lib,
   namespace,
   pkgs,
-  inputs,
   ...
 }:
 
@@ -111,9 +110,7 @@ in
 
     qt = {
       enable = true;
-      style.package = [
-        inputs.darkly.packages.${pkgs.stdenv.hostPlatform.system}.darkly-qt6
-      ];
+      style.package = [ pkgs.darkly ];
       # platformTheme.name = "kde6";
     };
 
