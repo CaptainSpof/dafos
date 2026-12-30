@@ -55,7 +55,7 @@ in
     services.podman.containers = {
       ${name} = {
         # renovate: versioning=semver
-        image = "ghcr.io/berriai/litellm:1.115.1";
+        image = "ghcr.io/berriai/litellm:1.116.0";
         exec = "--config /app/config.yaml --port 4000";
         port = 4000;
 
